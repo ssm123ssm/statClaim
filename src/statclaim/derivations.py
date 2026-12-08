@@ -9,8 +9,10 @@ The rules below are data. `derivation_checker` re-validates a derivation from
 the serialized subject without using the code in this module that built it.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
+from typing import Any
 
 from statclaim import plan_kinds
 from statclaim.association import association_assumptions
@@ -19,8 +21,6 @@ from statclaim.family import MAX_ENDPOINTS
 from statclaim.incidence import rate_assumptions
 from statclaim.language import (
     AnalysisIR,
-    AssociationAnalysisIR,
-    AsymptoticMcNemarAnalysisIR,
     CandidatesIR,
     CitedAnalysisIR,
     CitedAssociationIR,
@@ -33,18 +33,13 @@ from statclaim.language import (
     FeasibilityIR,
     GroupCandidatesIR,
     LikelihoodRatioAnalysisIR,
-    MatchedAnalysisIR,
     ObservationalStudyIR,
     OneArmCandidatesIR,
-    OneRateTestIR,
     OneSampleAnalysisIR,
-    OneSampleScoreAnalysisIR,
     PearsonAnalysisIR,
     PlannedIntervalIR,
     ProgramIR,
     ProportionZAnalysisIR,
-    RandomisationAnalysisIR,
-    RateAnalysisIR,
     RatesIR,
     ReestimationIR,
     SequentialIR,
@@ -67,22 +62,10 @@ from statclaim.methods.simulation import FAMILY
 from statclaim.planning import MAX_ONE_ARM, MAX_STAGE
 from statclaim.precision import MEASURES as PLANNED_KINDS
 from statclaim.precision import assumptions as precision_assumptions
+from statclaim.proved import methods, of
+from statclaim.proved.core import Rule
+from statclaim.proved.core import facts as premise_facts
 from statclaim.randomisation import randomisation_assumptions
-
-
-@dataclass(frozen=True)
-class Rule:
-    """One inference rule: when the premise holds for the facts, conclude."""
-
-    premise: str
-    conclusion: str
-    # An obligation rule may fail without making the declaration invalid; the
-    # failure is then recorded as an unresolved obligation.
-    obligation: str | None = None
-    code: str | None = None
-    # Bump when the premise or what counts as satisfying it changes.
-    version: int = 1
-
 
 RULES = {
     "same-model": Rule(
@@ -198,33 +181,6 @@ RULES = {
         "The same-model, supported-null, level-interior and enough-data rules hold.",
         "{subject}: the design, the null and the level fit this cited method.",
     ),
-    "wald-design": Rule(
-        "The Wald certificate uses positive arm sizes and a positive squared cutoff.",
-        "{subject}: control has {n_control} observations, treatment has {n_treatment}, "
-        "and the squared cutoff is {squared_cutoff}.",
-    ),
-    "score-design": Rule(
-        "The score certificate uses equal positive arm sizes and a positive squared cutoff.",
-        "{subject}: both arms have {n} observations and the squared cutoff is {squared_cutoff}.",
-    ),
-    "likelihood-ratio-cutoff": Rule(
-        "The critical likelihood ratio is strictly greater than one.",
-        "{subject}: the likelihood-ratio cutoff is {ratio_cutoff}.",
-    ),
-    "pearson-cutoff": Rule(
-        "The squared cutoff is positive and the table uses the declared correction.",
-        "{subject}: the squared cutoff is {squared_cutoff} and correction is {correction}.",
-    ),
-    "farrington-manning-cutoff": Rule(
-        "The independent binomial arms have positive sizes, the margin is strictly negative "
-        "and above minus one, and the squared cutoff is positive.",
-        "{subject}: the noninferiority margin is {margin} and the squared cutoff is "
-        "{squared_cutoff}.",
-    ),
-    "mcnemar-cutoff": Rule(
-        "The squared chi-square cutoff is positive.",
-        "{subject}: the squared cutoff is {squared_cutoff}.",
-    ),
     "analysis-contract": Rule(
         "The same-model, supported-null and level-range rules hold for this analysis.",
         "{subject}: the design, the null and the level fit this analysis.",
@@ -319,10 +275,6 @@ RULES = {
     "null-rate-interior": Rule(
         "The null rate lies strictly between 0 and 1.",
         "{subject}: the null rate {rate} leaves room for both larger and smaller rates.",
-    ),
-    "one-sample-score-cutoff": Rule(
-        "The squared normal critical value is positive.",
-        "{subject}: the squared cutoff is {squared_cutoff}.",
     ),
     "one-sample-contract": Rule(
         "The sample-size-range, null-rate-interior and level-range rules hold for this test.",
@@ -479,25 +431,10 @@ RULES = {
     ),
 }
 
-RANDOMISATION_CONTRACT_ID = "tests.randomisation/randomisation_test"
-ASSOCIATION_CONTRACT_ID = "tests.association/fisher_exact"
-MCNEMAR_CONTRACT_ID = "tests.association/mcnemar"
-ASYMPTOTIC_MCNEMAR_CONTRACT_ID = "tests.association/mcnemar_asymptotic"
-LIKELIHOOD_RATIO_CONTRACT_ID = "tests.likelihood_ratio/likelihood_ratio_test"
-PEARSON_CONTRACT_ID = "tests.pearson/pearson_test"
-FARRINGTON_MANNING_CONTRACT_ID = "tests.farrington_manning/farrington_manning"
-RATE_CONTRACT_ID = "tests.association/rate_test"
-ONE_SIDED_CONTRACT = "tests.fisher/fisher_one_sided"
-MARGIN_CONTRACT_ID = "tests.difference/difference_test"
-PROPORTION_Z_CONTRACT_IDS = {
-    "wald_test": "tests.wald/wald_test",
-    "score_test": "tests.score/score_test",
-}
-CONTRACT_IDS = {
-    "two_sided": "tests.fisher/fisher",
-    "greater": ONE_SIDED_CONTRACT,
-    "margin": MARGIN_CONTRACT_ID,
-}
+# Each proved method adds its own rules.
+for _method in methods():
+    RULES.update(_method.rules)
+
 ANALYSIS_ASSUMPTIONS = (
     "The two samples are independent, each with one common success probability.",
     "The arm sizes are fixed before outcomes are observed.",
@@ -673,19 +610,10 @@ def _declared_design(builder: _Builder, name: str, analysis: CitedAnalysisIR) ->
     )
 
 
-def _analysis_steps(
-    builder: _Builder,
-    name: str,
-    analysis: (
-        AnalysisIR
-        | ProportionZAnalysisIR
-        | FarringtonManningAnalysisIR
-        | PearsonAnalysisIR
-        | LikelihoodRatioAnalysisIR
-    ),
-) -> int:
+def _analysis_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
+    """The premises a test of two independent binomial arms shares with the others."""
     plan, null = analysis.plan, analysis.hypothesis
-    used = (
+    return (
         builder.apply(
             "same-model",
             {"subject": name, "design_model": _sizes(plan.model), "null_model": _sizes(null.model)},
@@ -702,51 +630,6 @@ def _analysis_steps(
         ),
         builder.apply("level-range", {"subject": name, "alpha": str(analysis.alpha)}),
     )
-    if isinstance(analysis, ProportionZAnalysisIR):
-        used += (
-            builder.apply(
-                f"{analysis.test.removesuffix('_test')}-design",
-                {
-                    "subject": name,
-                    **(
-                        {"n_control": plan.model.n_control, "n_treatment": plan.model.n_treatment}
-                        if analysis.test == "wald_test"
-                        else {"n": plan.model.n_control}
-                    ),
-                    "squared_cutoff": str(analysis.squared_cutoff),
-                },
-            ),
-        )
-    if isinstance(analysis, LikelihoodRatioAnalysisIR):
-        used += (
-            builder.apply(
-                "likelihood-ratio-cutoff",
-                {"subject": name, "ratio_cutoff": str(analysis.ratio_cutoff)},
-            ),
-        )
-    if isinstance(analysis, PearsonAnalysisIR):
-        used += (
-            builder.apply(
-                "pearson-cutoff",
-                {
-                    "subject": name,
-                    "squared_cutoff": str(analysis.squared_cutoff),
-                    "correction": analysis.correction,
-                },
-            ),
-        )
-    if isinstance(analysis, FarringtonManningAnalysisIR):
-        used += (
-            builder.apply(
-                "farrington-manning-cutoff",
-                {
-                    "subject": name,
-                    "margin": str(null.value),
-                    "squared_cutoff": str(analysis.squared_cutoff),
-                },
-            ),
-        )
-    return builder.apply("analysis-contract", {"subject": name}, used)
 
 
 def _fixed(name: str, analysis) -> tuple[str, dict, bool]:
@@ -768,58 +651,8 @@ def _sampling(
     builder.settle(*_fixed(name, analysis))
 
 
-def derive_analysis(
-    name: str,
-    analysis: (
-        AnalysisIR
-        | ProportionZAnalysisIR
-        | FarringtonManningAnalysisIR
-        | PearsonAnalysisIR
-        | LikelihoodRatioAnalysisIR
-    ),
-) -> Derivation:
-    builder = _Builder()
-    final = _analysis_steps(builder, name, analysis)
-    _sampling(builder, name, analysis)
-    if isinstance(analysis, ProportionZAnalysisIR):
-        contract = PROPORTION_Z_CONTRACT_IDS[analysis.test]
-    elif isinstance(analysis, LikelihoodRatioAnalysisIR):
-        contract = LIKELIHOOD_RATIO_CONTRACT_ID
-    elif isinstance(analysis, PearsonAnalysisIR):
-        contract = PEARSON_CONTRACT_ID
-    elif isinstance(analysis, FarringtonManningAnalysisIR):
-        contract = FARRINGTON_MANNING_CONTRACT_ID
-    else:
-        contract = CONTRACT_IDS[analysis.alternative]
-    return Derivation(
-        name,
-        contract,
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        ANALYSIS_ASSUMPTIONS,
-        tuple(builder.obligations),
-        normalize(analysis),
-    )
-
-
-def derive_randomisation(name: str, analysis: RandomisationAnalysisIR) -> Derivation:
-    """Why the randomisation test's contract holds. Its guarantee is proved, not carried."""
-    builder = _Builder()
-    final = _randomisation_steps(builder, name, analysis)
-    _sampling(builder, name, analysis)
-    return Derivation(
-        name,
-        RANDOMISATION_CONTRACT_ID,
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        randomisation_assumptions(analysis.lower()),
-        tuple(builder.obligations),
-        normalize(analysis),
-    )
-
-
-def _randomisation_steps(builder: _Builder, name: str, analysis: RandomisationAnalysisIR) -> int:
-    """The randomisation test's premises and its contract rule; returns the rule's step."""
+def _randomisation_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
+    """The randomisation test's premises; returns the steps its contract uses."""
     plan, null = analysis.plan, analysis.hypothesis
     test = analysis.lower()
     used = (
@@ -871,7 +704,7 @@ def _randomisation_steps(builder: _Builder, name: str, analysis: RandomisationAn
             "randomised-population",
             {"subject": name, "population": test.population, "unit": test.unit},
         )
-    return builder.apply("randomisation-contract", {"subject": name}, used)
+    return used
 
 
 def fixed_words(study: dict) -> str:
@@ -883,23 +716,7 @@ def fixed_words(study: dict) -> str:
     return f"only the total, {study['n']}"
 
 
-def derive_association(name: str, analysis: AssociationAnalysisIR) -> Derivation:
-    """Why Fisher's test of association fits. Its guarantee is proved, not carried."""
-    builder = _Builder()
-    final = _association_steps(builder, name, analysis)
-    _sampling(builder, name, analysis)
-    return Derivation(
-        name,
-        ASSOCIATION_CONTRACT_ID,
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        association_assumptions(analysis.lower()),
-        tuple(builder.obligations),
-        normalize(analysis),
-    )
-
-
-def _association_steps(builder: _Builder, name: str, analysis: AssociationAnalysisIR) -> int:
+def _association_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
     study = normalize(analysis.plan.model)
     used = (
         builder.apply(
@@ -929,32 +746,10 @@ def _association_steps(builder: _Builder, name: str, analysis: AssociationAnalys
             },
         ),
     )
-    return builder.apply("association-contract", {"subject": name}, used)
+    return used
 
 
-def derive_matched(
-    name: str, analysis: MatchedAnalysisIR | AsymptoticMcNemarAnalysisIR
-) -> Derivation:
-    """Why McNemar's test fits. Its guarantee is proved, not carried."""
-    builder = _Builder()
-    final = _matched_steps(builder, name, analysis)
-    _sampling(builder, name, analysis)
-    return Derivation(
-        name,
-        ASYMPTOTIC_MCNEMAR_CONTRACT_ID
-        if isinstance(analysis, AsymptoticMcNemarAnalysisIR)
-        else MCNEMAR_CONTRACT_ID,
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        matched_assumptions(),
-        tuple(builder.obligations),
-        normalize(analysis),
-    )
-
-
-def _matched_steps(
-    builder: _Builder, name: str, analysis: MatchedAnalysisIR | AsymptoticMcNemarAnalysisIR
-) -> int:
+def _matched_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
     study = normalize(analysis.plan.model)
     used = (
         builder.apply(
@@ -977,36 +772,10 @@ def _matched_steps(
         builder.apply("level-range", {"subject": name, "alpha": str(analysis.alpha)}),
         builder.apply("matched-sampling", {"subject": name, "pairs": study["pairs"]}),
     )
-    if isinstance(analysis, AsymptoticMcNemarAnalysisIR):
-        used += (
-            builder.apply(
-                "mcnemar-cutoff",
-                {
-                    "subject": name,
-                    "squared_cutoff": str(analysis.squared_cutoff),
-                },
-            ),
-        )
-    return builder.apply("mcnemar-contract", {"subject": name}, used)
+    return used
 
 
-def derive_rate(name: str, analysis: RateAnalysisIR) -> Derivation:
-    """Why the exact rate test fits. Its guarantee is proved, not carried."""
-    builder = _Builder()
-    final = _rate_steps(builder, name, analysis)
-    _sampling(builder, name, analysis)
-    return Derivation(
-        name,
-        RATE_CONTRACT_ID,
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        rate_assumptions(),
-        tuple(builder.obligations),
-        normalize(analysis),
-    )
-
-
-def _rate_steps(builder: _Builder, name: str, analysis: RateAnalysisIR) -> int:
+def _rate_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
     study = normalize(analysis.plan.model)
     used = (
         builder.apply(
@@ -1029,7 +798,7 @@ def _rate_steps(builder: _Builder, name: str, analysis: RateAnalysisIR) -> int:
         builder.apply("level-range", {"subject": name, "alpha": str(analysis.alpha)}),
         builder.apply("person-time-sampling", {"subject": name}),
     )
-    return builder.apply("rate-test-contract", {"subject": name}, used)
+    return used
 
 
 def _cited_association_steps(builder: "_Builder", name: str, analysis: CitedAssociationIR) -> int:
@@ -1214,7 +983,7 @@ def composed_guarantee(family: ComposedFamilyIR) -> dict:
 def test_key(analysis) -> str:
     if isinstance(analysis, CitedAnalysisIR):
         return analysis.method.key
-    return CONTRACT_IDS[analysis.alternative].split("/")[1]
+    return contract_of(analysis).split("/")[1]
 
 
 def _composed_steps(builder: _Builder, name: str, family: ComposedFamilyIR, pending: list) -> int:
@@ -1229,9 +998,7 @@ def _composed_steps(builder: _Builder, name: str, family: ComposedFamilyIR, pend
             members.append(
                 _cited_steps(builder, member, analysis)
                 if isinstance(analysis, CitedAnalysisIR)
-                else _randomisation_steps(builder, member, analysis)
-                if isinstance(analysis, RandomisationAnalysisIR)
-                else _analysis_steps(builder, member, analysis)
+                else _proved_steps(builder, member, analysis)
             )
             inner.append(_fixed(member, analysis))
     names = [member for member, _ in family.analyses]
@@ -1335,7 +1102,7 @@ def derive_composed(name: str, family: ComposedFamilyIR) -> Derivation:
 
 def _fisher_family_steps(builder: _Builder, name: str, family: FamilyIR) -> tuple[int, list]:
     """A proved family's steps; its allocation and sampling obligations, to settle later."""
-    members = [_analysis_steps(builder, member, analysis) for member, analysis in family.analyses]
+    members = [_proved_steps(builder, member, analysis) for member, analysis in family.analyses]
     names = [member for member, _ in family.analyses]
     used = (
         *members,
@@ -1373,30 +1140,17 @@ def derive_family(name: str, family: FamilyIR) -> Derivation:
     )
 
 
-def _one_sample_steps(
-    builder: _Builder, name: str, analysis: OneSampleAnalysisIR | OneRateTestIR
-) -> int:
-    used = (
+def _one_sample_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
+    return (
         builder.apply("sample-size-range", {"subject": name, "n": analysis.model.n}),
         builder.apply("null-rate-interior", {"subject": name, "rate": str(analysis.null_rate)}),
         builder.apply("level-range", {"subject": name, "alpha": str(analysis.alpha)}),
     )
-    if isinstance(analysis, OneSampleScoreAnalysisIR):
-        used += (
-            builder.apply(
-                "one-sample-score-cutoff",
-                {
-                    "subject": name,
-                    "squared_cutoff": str(analysis.squared_cutoff),
-                },
-            ),
-        )
-    return builder.apply("one-sample-contract", {"subject": name}, used)
 
 
-def _two_stage_steps(builder: _Builder, name: str, analysis: TwoStageAnalysisIR) -> int:
+def _two_stage_steps(builder: _Builder, name: str, analysis) -> tuple[int, ...]:
     design = analysis.design
-    used = (
+    return (
         builder.apply(
             "stage-sizes",
             {"subject": name, "n_stage1": design.n_stage1, "n_stage2": design.n_stage2},
@@ -1404,35 +1158,79 @@ def _two_stage_steps(builder: _Builder, name: str, analysis: TwoStageAnalysisIR)
         builder.apply("null-rate", {"subject": name, "rate": str(analysis.null_rate)}),
         builder.apply("decision-rule", {"subject": name, "rule": analysis.rule.rule.to_dict()}),
     )
-    return builder.apply("two-stage-contract", {"subject": name}, used)
 
 
-def derive_one_sample(name: str, analysis: OneSampleAnalysisIR | OneRateTestIR) -> Derivation:
+@dataclass(frozen=True)
+class Family:
+    """What the tests of a family of proved methods share: the steps of their common
+    premises, the rule that concludes their contract, whether their sampling is recorded,
+    and their assumptions."""
+
+    steps: Callable[[_Builder, str, Any], tuple[int, ...]]
+    contract: str
+    sampled: bool
+    assumptions: Callable[[Any], tuple[str, ...]]
+
+
+FAMILIES = {
+    "two_arm": Family(_analysis_steps, "analysis-contract", True, lambda _: ANALYSIS_ASSUMPTIONS),
+    "one_arm": Family(
+        _one_sample_steps, "one-sample-contract", False, lambda _: ONE_SAMPLE_ASSUMPTIONS
+    ),
+    "two_stage": Family(
+        _two_stage_steps, "two-stage-contract", False, lambda _: TWO_STAGE_ASSUMPTIONS
+    ),
+    "matched": Family(_matched_steps, "mcnemar-contract", True, lambda _: matched_assumptions()),
+    "rate": Family(_rate_steps, "rate-test-contract", True, lambda _: rate_assumptions()),
+    "association": Family(
+        _association_steps,
+        "association-contract",
+        True,
+        lambda analysis: association_assumptions(analysis.lower()),
+    ),
+    "randomisation": Family(
+        _randomisation_steps,
+        "randomisation-contract",
+        True,
+        lambda analysis: randomisation_assumptions(analysis.lower()),
+    ),
+}
+
+
+def contract_of(analysis) -> str:
+    """The policy a proved test's derivation names: its method's, by its alternative."""
+    method = of(analysis)
+    assert method is not None
+    return method.contracts[normalize(analysis).get("alternative", "")]
+
+
+def _proved_steps(builder: _Builder, name: str, analysis) -> int:
+    """A proved test's premises, its family's and its method's own, and the rule that
+    concludes its contract; returns that rule's step."""
+    method = of(analysis)
+    assert method is not None
+    family, record = FAMILIES[method.family], normalize(analysis)
+    used = family.steps(builder, name, analysis)
+    used += tuple(builder.apply(p.rule, premise_facts(name, p, record)) for p in method.premises)
+    return builder.apply(family.contract, {"subject": name}, used)
+
+
+def derive_proved(name: str, analysis) -> Derivation:
+    """Why a proved test's contract holds. Its guarantee is proved, not carried."""
+    method = of(analysis)
+    assert method is not None
+    family = FAMILIES[method.family]
     builder = _Builder()
-    final = _one_sample_steps(builder, name, analysis)
+    final = _proved_steps(builder, name, analysis)
+    if family.sampled:
+        _sampling(builder, name, analysis)
     return Derivation(
         name,
-        f"tests.binomial/{analysis.test}"
-        if isinstance(analysis, OneRateTestIR)
-        else "tests.binomial/binomial_test",
+        contract_of(analysis),
         builder.steps[final].conclusion,
         tuple(builder.steps),
-        ONE_SAMPLE_ASSUMPTIONS,
-        (),
-        normalize(analysis),
-    )
-
-
-def derive_two_stage(name: str, analysis: TwoStageAnalysisIR) -> Derivation:
-    builder = _Builder()
-    final = _two_stage_steps(builder, name, analysis)
-    return Derivation(
-        name,
-        "designs.two_stage/two_stage_test",
-        builder.steps[final].conclusion,
-        tuple(builder.steps),
-        TWO_STAGE_ASSUMPTIONS,
-        (),
+        family.assumptions(analysis),
+        tuple(builder.obligations),
         normalize(analysis),
     )
 
@@ -1762,15 +1560,11 @@ def derive_association_planning(name: str, claim: ClaimIR, analysis) -> Derivati
     target, inner = subject.target, f"{name}.analysis"
     point = normalize(target.at)
     builder = _Builder()
-    if isinstance(analysis, MatchedAnalysisIR):
-        steps, assumptions = _matched_steps, (*matched_assumptions(), PLANNING_POINT_ASSUMPTION)
-    elif isinstance(analysis, RateAnalysisIR):
-        steps, assumptions = _rate_steps, (*rate_assumptions(), PLANNING_POINT_ASSUMPTION)
-    else:
-        steps = _association_steps
-        assumptions = (*association_assumptions(analysis.lower()), PLANNING_POINT_ASSUMPTION)
+    method = of(analysis)
+    assert method is not None
+    assumptions = (*FAMILIES[method.family].assumptions(analysis), PLANNING_POINT_ASSUMPTION)
     used = [
-        steps(builder, inner, analysis),
+        _proved_steps(builder, inner, analysis),
         builder.apply(
             "planning-point", {"subject": name, "analysis": "association", "point": point}
         ),
@@ -1885,13 +1679,13 @@ def derive_exact_planning(name: str, claim: ClaimIR, analysis) -> Derivation:
     builder = _Builder()
     used: list[int] = []
     if isinstance(analysis, AnalysisIR):
-        used.append(_analysis_steps(builder, inner, analysis))
+        used.append(_proved_steps(builder, inner, analysis))
         assumptions = ANALYSIS_ASSUMPTIONS
     elif isinstance(analysis, OneSampleAnalysisIR):
-        used.append(_one_sample_steps(builder, inner, analysis))
+        used.append(_proved_steps(builder, inner, analysis))
         assumptions = ONE_SAMPLE_ASSUMPTIONS
     elif isinstance(analysis, TwoStageAnalysisIR):
-        used.append(_two_stage_steps(builder, inner, analysis))
+        used.append(_proved_steps(builder, inner, analysis))
         assumptions = TWO_STAGE_ASSUMPTIONS
     else:
         assumptions = TWO_STAGE_ASSUMPTIONS
@@ -1968,37 +1762,16 @@ def derive_program(program: ProgramIR) -> tuple[Derivation, ...]:
     derivations = []
     for binding in program.bindings:
         value = binding.value
-        if isinstance(
-            value,
-            (
-                AnalysisIR,
-                ProportionZAnalysisIR,
-                FarringtonManningAnalysisIR,
-                PearsonAnalysisIR,
-                LikelihoodRatioAnalysisIR,
-            ),
-        ):
-            derivations.append(derive_analysis(binding.name, value))
+        if of(value) is not None:
+            derivations.append(derive_proved(binding.name, value))
         elif isinstance(value, CitedAnalysisIR):
             derivations.append(derive_cited(binding.name, value))
-        elif isinstance(value, RandomisationAnalysisIR):
-            derivations.append(derive_randomisation(binding.name, value))
-        elif isinstance(value, AssociationAnalysisIR):
-            derivations.append(derive_association(binding.name, value))
-        elif isinstance(value, (MatchedAnalysisIR, AsymptoticMcNemarAnalysisIR)):
-            derivations.append(derive_matched(binding.name, value))
-        elif isinstance(value, RateAnalysisIR):
-            derivations.append(derive_rate(binding.name, value))
         elif isinstance(value, CitedAssociationIR):
             derivations.append(derive_cited_association(binding.name, value))
         elif isinstance(value, ComposedFamilyIR):
             derivations.append(derive_composed(binding.name, value))
         elif isinstance(value, FamilyIR):
             derivations.append(derive_family(binding.name, value))
-        elif isinstance(value, (OneSampleAnalysisIR, OneRateTestIR)):
-            derivations.append(derive_one_sample(binding.name, value))
-        elif isinstance(value, TwoStageAnalysisIR):
-            derivations.append(derive_two_stage(binding.name, value))
         elif isinstance(value, ClaimIR) and value.kind in ("meets", "sample_size"):
             derivations.append(derive_planning(binding.name, value))
     return tuple(derivations)

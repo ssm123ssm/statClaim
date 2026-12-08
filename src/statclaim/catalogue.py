@@ -5,6 +5,7 @@ from statclaim.language_fields import SCHEMAS
 from statclaim.methods import ASSUMPTIONS, METHOD_MODULES, METHODS, OUTCOMES, POWER_FORMULAS
 from statclaim.methods.core import ASSUMPTION_KINDS, CHECKS, GRADES, SCOPES, SOURCES
 from statclaim.methods.observational import MODULE_SUMMARIES as OBSERVATIONAL_SUMMARIES
+from statclaim.proved import methods
 from statclaim.reference import (
     DIAGNOSTICS,
     ENUMERATIONS,
@@ -27,45 +28,6 @@ MODULE_CLASSES = {
         "Study designs",
         "Fixed sampling is supported. Adaptive sampling is descriptive; its current "
         "Type I error requirement remains unresolved.",
-    ),
-    "tests.fisher": (
-        "Analyses and claims",
-        "Two-sided Fisher analysis for the equality null and one-sided analysis for "
-        '"treatment no better than control", with Lean-backed result and Type I claims '
-        "under fixed sampling.",
-    ),
-    "tests.wald": (
-        "Analyses and claims",
-        "Two-sided unpooled Wald rule for equal proportions and fixed binomial arms. "
-        "Lean checks a uniform finite-sample Type I error ceiling for the specified cutoff.",
-    ),
-    "tests.score": (
-        "Analyses and claims",
-        "Two-sided pooled score test for equal binomial proportions and balanced fixed arms. "
-        "Lean checks a finite-sample Type I error ceiling or an exact counterexample.",
-    ),
-    "tests.likelihood_ratio": (
-        "Analyses and claims",
-        "Binomial likelihood-ratio test of equal proportions. Lean checks the exact rule "
-        "at a rational likelihood-ratio cutoff over every common probability.",
-    ),
-    "tests.pearson": (
-        "Analyses and claims",
-        "Pearson's two-by-two chi-square rule for independent fixed binomial arms, "
-        "with optional Yates correction. Lean checks a finite-sample Type I claim.",
-    ),
-    "tests.farrington_manning": (
-        "Analyses and claims",
-        "One-sided Farrington–Manning score test of binomial noninferiority at a negative "
-        "risk-difference margin. Lean checks a uniform Type I error ceiling or a null witness.",
-    ),
-    "tests.randomisation": (
-        "Analyses and claims",
-        "Randomisation test of the sharp null that treatment changes no participant's "
-        "outcome, for any two-arm model. Its level follows from the complete, stratified or "
-        "blocked randomisation declared on the assignment; Lean proves it for every statistic "
-        "fixed in advance. With clusters randomised, the test permutes clusters. Up to 10,000 "
-        "randomised units and 1,000 strata or blocks.",
     ),
     "models.observational": (
         "Observational studies",
@@ -94,12 +56,6 @@ MODULE_CLASSES = {
         "Each comes from exact intervals for the two groups' probabilities, with joint "
         "coverage proved in Lean; valid for every pair of probabilities, and conservative. "
         "A design refuses what it cannot estimate.",
-    ),
-    "tests.difference": (
-        "Analyses and claims",
-        "Exact test of p_treatment - p_control <= margin, for non-inferiority (negative "
-        "margin) or superiority (zero). Its error bound covers the whole null. Up to 120 "
-        "participants per arm.",
     ),
     "multiplicity.bonferroni": (
         "Multiplicity and composition",
@@ -199,35 +155,6 @@ OBJECT_CLASSES = {
     ),
     "StudyDesign": ("Core statistical objects", "Model with a stopping rule."),
     "Hypothesis": ("Core statistical objects", "A null restriction, not an assertion of truth."),
-    "Analysis": ("Core statistical objects", "Design, compatible null and exact alpha."),
-    "WaldAnalysis": (
-        "Core statistical objects",
-        "Design, equality null, squared Wald critical value and requested "
-        "finite-sample error ceiling.",
-    ),
-    "ScoreAnalysis": (
-        "Core statistical objects",
-        "Design, equality null, squared score critical value and requested "
-        "finite-sample error ceiling.",
-    ),
-    "AsymptoticMcNemarAnalysis": (
-        "Core statistical objects",
-        "Matched design, no-association null, squared cutoff and requested Type I error ceiling.",
-    ),
-    "LikelihoodRatioAnalysis": (
-        "Core statistical objects",
-        "Independent binomial arms, equality null, likelihood-ratio cutoff and Type I ceiling.",
-    ),
-    "PearsonAnalysis": (
-        "Core statistical objects",
-        "Fixed binomial arms, equality null, squared cutoff, choice of continuity "
-        "correction and requested Type I error ceiling.",
-    ),
-    "FarringtonManningAnalysis": (
-        "Core statistical objects",
-        "Independent binomial arms, negative noninferiority margin, squared cutoff and "
-        "requested Type I error ceiling.",
-    ),
     "OutcomeModel": (
         "Core statistical objects",
         "Two arms: an assignment and a continuous, survival or other registered outcome.",
@@ -240,10 +167,6 @@ OBJECT_CLASSES = {
     "SharpNull": (
         "Core statistical objects",
         "The sharp null: treatment changes no participant's outcome. Not a null about means.",
-    ),
-    "RandomisationAnalysis": (
-        "Core statistical objects",
-        "Design, sharp null and alpha for a randomisation test; its level is proved in Lean.",
     ),
     "CitedAnalysis": (
         "Core statistical objects",
@@ -354,22 +277,6 @@ OBJECT_CLASSES = {
     "Candidates": ("Planning objects", "Finite equal-arm design space for a search."),
     "Sizing": ("Planning objects", "Candidates searched for a design meeting a target."),
     "OneArmModel": ("Core statistical objects", "One arm with a fixed sample size."),
-    "OneSampleAnalysis": (
-        "Core statistical objects",
-        "One-sided exact binomial test with its null rate and alpha.",
-    ),
-    "OneSampleTwoSidedAnalysis": (
-        "Core statistical objects",
-        "A fixed one-arm sample, point null and level for the two-sided exact binomial test.",
-    ),
-    "OneSampleScoreAnalysis": (
-        "Core statistical objects",
-        "A fixed one-arm sample, point null, squared cutoff and requested Type I error ceiling.",
-    ),
-    "OneSampleWaldAnalysis": (
-        "Core statistical objects",
-        "A fixed one-arm sample, Wald cutoff, point null and requested Type I error ceiling.",
-    ),
     "OneSampleObservation": (
         "Core statistical objects",
         "Observed responses for a one-sample test.",
@@ -396,10 +303,6 @@ OBJECT_CLASSES = {
     ),
     "Prior": ("Adaptive design objects", "Beta prior with positive integer parameters."),
     "Rule": ("Adaptive design objects", "Interim continuation and final decision rule."),
-    "TwoStageAnalysis": (
-        "Adaptive design objects",
-        "Complete policy: stages, rule and the null response rate.",
-    ),
     "Claim": (
         "Claims and results",
         "Requested typeI, result, familywise or planning proposition.",
@@ -465,10 +368,6 @@ OBJECT_CLASSES = {
         "Observational studies",
         "A cohort followed over person-time; it measures incidence rates.",
     ),
-    "RateAnalysis": (
-        "Observational studies",
-        "The exact test of equal incidence rates, given the total events.",
-    ),
     "ObservedEvents": (
         "Observational studies",
         "Events and person-time in the exposed and unexposed groups.",
@@ -486,10 +385,6 @@ OBJECT_CLASSES = {
     "MatchedStudy": (
         "Observational studies",
         "A 1:1 matched case-control study: pairs of one case and one control.",
-    ),
-    "MatchedAnalysis": (
-        "Observational studies",
-        "McNemar's exact test of no association within matched pairs.",
     ),
     "MatchedPairs": (
         "Observational studies",
@@ -529,10 +424,6 @@ OBJECT_CLASSES = {
         "Evidence and inspection",
         "An effect measure's interval, estimate and the level used per group.",
     ),
-    "AssociationAnalysis": (
-        "Observational studies",
-        "Fisher's exact test of no association, with an exact alpha.",
-    ),
     "AssociationPowerDetails": (
         "Evidence and inspection",
         "Group sizes, the planning point's measures and the exact power of Fisher's test of "
@@ -567,6 +458,9 @@ OBJECT_CLASSES = {
     ),
     "Diagnostic": ("Evidence and inspection", "A diagnostic code, severity and message."),
 }
+# Each proved method classifies its own objects and the modules it adds.
+OBJECT_CLASSES.update({name: entry for m in methods() for name, entry in m.objects.items()})
+MODULE_CLASSES.update({name: entry for m in methods() for name, entry in m.modules.items()})
 CLAIM_TYPES = {"TypeIClaim", "ResultClaim", "FamilywiseClaim", "PlanningClaim", "IntervalClaim"}
 
 

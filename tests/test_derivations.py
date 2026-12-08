@@ -123,8 +123,14 @@ def test_checker_does_not_use_the_contract_or_builder_code(monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("the checker must not call the code that built the derivation")
 
-    for name in ("derive_analysis", "derive_family", "derive_program", "conclude", "oblige"):
+    import statclaim.proved as proved
+    import statclaim.proved.core as entries
+
+    for name in ("derive_proved", "derive_family", "derive_program", "conclude", "oblige"):
         monkeypatch.setattr(builder, name, forbidden)
+    for name in ("of", "methods", "by_key", "code"):
+        monkeypatch.setattr(proved, name, forbidden)
+    monkeypatch.setattr(entries, "facts", forbidden)
     monkeypatch.setattr(contracts.HypothesisContract, "check", forbidden)
     monkeypatch.setattr(contracts.HypothesisContract, "accepts", forbidden)
     assert check_derivation(record) == []

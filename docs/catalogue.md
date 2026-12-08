@@ -67,30 +67,30 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 | Model | Two binomial arms: an assignment and a binary outcome. | `assignment: Assignment`, `outcome: Outcome`, `n_control: integer`, `n_treatment: integer`, `better: Option[string]` |
 | StudyDesign | Model with a stopping rule. | `model: Model`, `stopping: string` |
 | Hypothesis | A null restriction, not an assertion of truth. | `model: Model`, `predicate: string`, `value: exact number`, `statement: string` |
-| Analysis | Design, compatible null and exact alpha. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number` |
-| WaldAnalysis | Design, equality null, squared Wald critical value and requested finite-sample error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
-| ScoreAnalysis | Design, equality null, squared score critical value and requested finite-sample error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
-| AsymptoticMcNemarAnalysis | Matched design, no-association null, squared cutoff and requested Type I error ceiling. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `squared_cutoff: exact number` |
-| LikelihoodRatioAnalysis | Independent binomial arms, equality null, likelihood-ratio cutoff and Type I ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `ratio_cutoff: exact number` |
-| PearsonAnalysis | Fixed binomial arms, equality null, squared cutoff, choice of continuity correction and requested Type I error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number`, `correction: string` |
-| FarringtonManningAnalysis | Independent binomial arms, negative noninferiority margin, squared cutoff and requested Type I error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
 | OutcomeModel | Two arms: an assignment and a continuous, survival or other registered outcome. | `assignment: Assignment`, `outcome: Outcome`, `n_control: integer`, `n_treatment: integer`, `better: Option[string]` |
 | OutcomeNull | A null restriction for such a model. | `model: OutcomeModel`, `predicate: string`, `value: exact number`, `statement: string` |
 | Stratum | One stratum of a stratified or blocked assignment: randomised units per arm. | `control: integer`, `treatment: integer` |
 | SharpNull | The sharp null: treatment changes no participant's outcome. Not a null about means. | `model: Model`, `predicate: string`, `statement: string` |
-| RandomisationAnalysis | Design, sharp null and alpha for a randomisation test; its level is proved in Lean. | `design: StudyDesign`, `null: SharpNull`, `alpha: exact number`, `draws: Option[integer]`, `guarantee: Guarantee` |
 | CitedAnalysis | Design, null and alpha for a test whose guarantee is cited, not proved. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `guarantee: Guarantee` |
 | Observation | Observed counts tied to an analysis. | `analysis: Analysis`, `control_successes: integer`, `treatment_successes: integer` |
 | Family | Analyses, family alpha and declared joint law. | `analyses: list`, `alpha: exact number`, `joint_law: string` |
 | ComposedFamily | A family, sequence or graph of analyses and other combinations; the members are assumed. | `analyses: list`, `alpha: exact number` |
 | OneArmModel | One arm with a fixed sample size. | `n: integer` |
-| OneSampleAnalysis | One-sided exact binomial test with its null rate and alpha. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
-| OneSampleTwoSidedAnalysis | A fixed one-arm sample, point null and level for the two-sided exact binomial test. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
-| OneSampleScoreAnalysis | A fixed one-arm sample, point null, squared cutoff and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
-| OneSampleWaldAnalysis | A fixed one-arm sample, Wald cutoff, point null and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
 | OneSampleObservation | Observed responses for a one-sample test. | `analysis: OneSampleAnalysis`, `responses: integer` |
 | DifferenceInterval | Observed two-arm counts and a confidence level. | `model: Model`, `control_successes: integer`, `treatment_successes: integer`, `level: exact number` |
 | Interval | Observed count and confidence level. | `model: OneArmModel`, `responses: integer`, `level: exact number` |
+| Analysis | Design, compatible null and exact alpha. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number` |
+| WaldAnalysis | Design, equality null, squared Wald critical value and requested finite-sample error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
+| ScoreAnalysis | Design, equality null, squared score critical value and requested finite-sample error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
+| PearsonAnalysis | Fixed binomial arms, equality null, squared cutoff, choice of continuity correction and requested Type I error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number`, `correction: string` |
+| LikelihoodRatioAnalysis | Independent binomial arms, equality null, likelihood-ratio cutoff and Type I ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `ratio_cutoff: exact number` |
+| FarringtonManningAnalysis | Independent binomial arms, negative noninferiority margin, squared cutoff and requested Type I error ceiling. | `design: StudyDesign`, `null: Hypothesis`, `alpha: exact number`, `squared_cutoff: exact number` |
+| AsymptoticMcNemarAnalysis | Matched design, no-association null, squared cutoff and requested Type I error ceiling. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `squared_cutoff: exact number` |
+| RandomisationAnalysis | Design, sharp null and alpha for a randomisation test; its level is proved in Lean. | `design: StudyDesign`, `null: SharpNull`, `alpha: exact number`, `draws: Option[integer]`, `guarantee: Guarantee` |
+| OneSampleAnalysis | One-sided exact binomial test with its null rate and alpha. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
+| OneSampleScoreAnalysis | A fixed one-arm sample, point null, squared cutoff and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
+| OneSampleWaldAnalysis | A fixed one-arm sample, Wald cutoff, point null and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
+| OneSampleTwoSidedAnalysis | A fixed one-arm sample, point null and level for the two-sided exact binomial test. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
 
 ### Adaptive design objects
 
@@ -177,13 +177,11 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 | CaseControlStudy | Cases and controls sampled in fixed numbers; estimates odds ratios only. | `cases: integer`, `controls: integer`, `exposure: string`, `outcome: string`, `exposure_scale: string`, `outcome_scale: string`, `survey: string`, `clusters: Option[integer]` |
 | AssociationNull | No association between exposure and outcome: an odds ratio of 1. | `model: Model`, `predicate: string`, `statement: string` |
 | PersonTimeStudy | A cohort followed over person-time; it measures incidence rates. | `exposure: string`, `outcome: string`, `exposure_scale: string`, `outcome_scale: string`, `survey: string`, `clusters: Option[integer]` |
-| RateAnalysis | The exact test of equal incidence rates, given the total events. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `guarantee: Guarantee` |
 | ObservedEvents | Events and person-time in the exposed and unexposed groups. | `model: PersonTimeStudy`, `exposed_events: integer`, `exposed_time: exact number`, `unexposed_events: integer`, `unexposed_time: exact number` |
 | RateResult | The rate test applied to observed events. | `analysis: RateAnalysis`, `events: ObservedEvents` |
 | RateRatio | An interval for the incidence rate ratio. | `events: ObservedEvents`, `level: exact number` |
 | Proportion | Prevalence or cumulative incidence with its exact interval. | `measure: string`, `model: Model`, `cases: integer`, `level: exact number`, `group: Option[string]` |
 | MatchedStudy | A 1:1 matched case-control study: pairs of one case and one control. | `pairs: integer`, `exposure: string`, `outcome: string`, `exposure_scale: string`, `outcome_scale: string`, `survey: string`, `clusters: Option[integer]` |
-| MatchedAnalysis | McNemar's exact test of no association within matched pairs. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `guarantee: Guarantee` |
 | MatchedPairs | Observed pairs by who was exposed: both, only the case, only the control, neither. | `model: MatchedStudy`, `both_exposed: integer`, `case_exposed_only: integer`, `control_exposed_only: integer`, `neither_exposed: integer` |
 | MatchedResult | McNemar's test applied to observed pairs. | `analysis: MatchedAnalysis`, `pairs: MatchedPairs` |
 | MatchedInterval | An interval for the conditional odds ratio of a matched study. | `pairs: MatchedPairs`, `level: exact number` |
@@ -192,6 +190,8 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 | AssociationResult | Fisher's test applied to an observed table. | `analysis: AssociationAnalysis`, `table: AssociationTable` |
 | EffectInterval | An interval for an effect measure the design can estimate. | `measure: string`, `table: AssociationTable`, `level: exact number` |
 | AssociationAnalysis | Fisher's exact test of no association, with an exact alpha. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `guarantee: Guarantee` |
+| MatchedAnalysis | McNemar's exact test of no association within matched pairs. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `guarantee: Guarantee` |
+| RateAnalysis | The exact test of equal incidence rates, given the total events. | `design: StudyDesign`, `null: AssociationNull`, `alpha: exact number`, `guarantee: Guarantee` |
 
 Claim constructors return `TypeIClaim`, `ResultClaim`, `FamilywiseClaim` or `PlanningClaim`, all represented by Claim. Exact numbers, strings, booleans and lists are value types. Optional evidence stays optional through field access.
 

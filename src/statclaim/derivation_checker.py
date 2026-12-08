@@ -37,23 +37,13 @@ from statclaim.association import (
 )
 from statclaim.derivations import (
     ANALYSIS_ASSUMPTIONS,
-    ASSOCIATION_CONTRACT_ID,
-    ASYMPTOTIC_MCNEMAR_CONTRACT_ID,
     CITED_NOT_ESTABLISHED,
     COMPOSED_NOT_ESTABLISHED,
-    CONTRACT_IDS,
     DECLARED_NOT_ESTABLISHED,
     FAMILY_ASSUMPTIONS,
-    FARRINGTON_MANNING_CONTRACT_ID,
-    LIKELIHOOD_RATIO_CONTRACT_ID,
-    MCNEMAR_CONTRACT_ID,
     NOT_ESTABLISHED,
     ONE_SAMPLE_ASSUMPTIONS,
-    PEARSON_CONTRACT_ID,
     PLANNING_POINT_ASSUMPTION,
-    PROPORTION_Z_CONTRACT_IDS,
-    RANDOMISATION_CONTRACT_ID,
-    RATE_CONTRACT_ID,
     RULES,
     TWO_STAGE_ASSUMPTIONS,
 )
@@ -90,6 +80,8 @@ from statclaim.precision import MEASURES as PRECISION_MEASURES
 from statclaim.precision import METHODS as PRECISION_METHODS
 from statclaim.precision import NORMAL_ASSUMPTIONS as PRECISION_NORMAL
 from statclaim.precision import PLANNING_POINT as PRECISION_POINT
+from statclaim.proved import BY_CONTRACT as PROVED_CONTRACTS
+from statclaim.proved import BY_KEY as PROVED
 from statclaim.randomisation import (
     AS_DRAWN,
     AS_RANDOMISED,
@@ -230,16 +222,6 @@ def _one_sample_expectations(name: str, analysis: dict) -> list[tuple[str, dict,
             _probability(analysis["alpha"]),
         ),
     ]
-
-    if analysis["test"] in ("binomial_score_test", "binomial_wald_test"):
-        cutoff = analysis["squared_cutoff"]
-        steps.append(
-            (
-                "one-sample-score-cutoff",
-                {"subject": name, "squared_cutoff": cutoff},
-                Fraction(cutoff) > 0,
-            )
-        )
     return steps
 
 
@@ -324,110 +306,66 @@ def _cluster_search_valid(search: dict, fewest: int) -> bool:
 
 
 # The contract rule and assumptions for each kind of analysis, keyed by its test.
-BLOCKS = {
-    "fisher": ("analysis-contract", ANALYSIS_ASSUMPTIONS),
-    "farrington_manning": ("analysis-contract", ANALYSIS_ASSUMPTIONS),
-    "pearson_test": ("analysis-contract", ANALYSIS_ASSUMPTIONS),
-    "likelihood_ratio_test": ("analysis-contract", ANALYSIS_ASSUMPTIONS),
-    **{test: ("analysis-contract", ANALYSIS_ASSUMPTIONS) for test in PROPORTION_Z_CONTRACT_IDS},
-    "binomial_exact_one_sided": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
-    "binomial_two_sided_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
-    "binomial_score_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
-    "binomial_wald_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
-    "two_stage": ("two-stage-contract", TWO_STAGE_ASSUMPTIONS),
+# Each family of proved methods: the rule that concludes a test's contract, its
+# assumptions, and whether its sampling is checked. A method's entry names its family.
+FAMILIES = {
+    "two_arm": ("analysis-contract", ANALYSIS_ASSUMPTIONS, True),
+    "one_arm": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS, False),
+    "two_stage": ("two-stage-contract", TWO_STAGE_ASSUMPTIONS, False),
+    "matched": (
+        "mcnemar-contract",
+        (PAIRS_SAMPLED, WITHIN_PAIRS, SOURCE_POPULATION, PRESPECIFIED, MATCHED_NULL),
+        True,
+    ),
+    "rate": ("rate-test-contract", (POISSON_EVENTS, PERSON_TIME, PRESPECIFIED, RATE_NULL), True),
 }
 
 
+def _field(record: dict, path: str):
+    for part in path.split("."):
+        record = record[part]
+    return record
+
+
+def _condition_holds(record: dict, condition: tuple) -> bool:
+    """One condition of a method's premise, as its entry states it."""
+    path, operator, operand = condition
+    value = _field(record, path)
+    if isinstance(operand, str) and operand.startswith("@"):
+        operand = _field(record, operand[1:])
+    if operator == "==":
+        return value == operand
+    if operator == "in":
+        return value in operand
+    if operator in (">", "<"):
+        difference = Fraction(value) - Fraction(operand)
+        return difference > 0 if operator == ">" else difference < 0
+    raise ValueError(f"unknown condition {operator!r}")
+
+
 def _premises(name: str, analysis: dict) -> list[tuple[str, dict, bool]]:
-    if analysis["test"] == "fisher":
-        return _analysis_expectations(name, analysis)
-    if analysis["test"] == "likelihood_ratio_test":
-        model, null = analysis["design"]["model"], analysis["null"]
-        cutoff = analysis["ratio_cutoff"]
-        return [
-            *_analysis_expectations(name, analysis),
-            (
-                "likelihood-ratio-cutoff",
-                {"subject": name, "ratio_cutoff": cutoff},
-                model == null["model"]
-                and model["module"] == "two_arm_binomial"
-                and min(model["n_control"], model["n_treatment"]) > 0
-                and Fraction(cutoff) > 1,
-            ),
-        ]
-    if analysis["test"] == "pearson_test":
-        model, null = analysis["design"]["model"], analysis["null"]
-        cutoff, correction = analysis["squared_cutoff"], analysis["correction"]
-        return [
-            *_analysis_expectations(name, analysis),
-            (
-                "pearson-cutoff",
-                {"subject": name, "squared_cutoff": cutoff, "correction": correction},
-                model == null["model"]
-                and model["module"] == "two_arm_binomial"
-                and min(model["n_control"], model["n_treatment"]) > 0
-                and Fraction(cutoff) > 0
-                and correction in ("none", "yates"),
-            ),
-        ]
-    if analysis["test"] == "farrington_manning":
-        model, null = analysis["design"]["model"], analysis["null"]
-        margin, cutoff = null["value"], analysis["squared_cutoff"]
-        return [
-            *_analysis_expectations(name, {**analysis, "alternative": "margin"}),
-            (
-                "farrington-manning-cutoff",
-                {"subject": name, "margin": margin, "squared_cutoff": cutoff},
-                model == null["model"]
-                and model["module"] == "two_arm_binomial"
-                and min(model["n_control"], model["n_treatment"]) > 0
-                and -1 < Fraction(margin) < 0
-                and Fraction(cutoff) > 0,
-            ),
-        ]
-    if analysis["test"] in PROPORTION_Z_CONTRACT_IDS:
-        model, null = analysis["design"]["model"], analysis["null"]
-        n, cutoff = model["n_control"], analysis["squared_cutoff"]
-        valid = (
-            model == null["model"]
-            and model["module"] == "two_arm_binomial"
-            and min(n, model["n_treatment"]) > 0
-            and (analysis["test"] == "wald_test" or n == model["n_treatment"])
-            and Fraction(cutoff) > 0
+    """A proved test's premises: those of its family, then its method's own."""
+    method = PROVED.get(analysis["test"])
+    if method is None or method.family not in FAMILY_PREMISES:
+        raise ValueError(f"unknown analysis {analysis['test']!r}")
+    # A two-arm family's null is checked against the method's alternative.
+    shared = FAMILY_PREMISES[method.family](name, {"alternative": method.alternative, **analysis})
+    own = [
+        (
+            premise.rule,
+            {"subject": name, **{fact: _field(analysis, path) for fact, path in premise.facts}},
+            all(_condition_holds(analysis, condition) for condition in premise.conditions),
         )
-        return [
-            *_analysis_expectations(name, analysis),
-            (
-                f"{analysis['test'].removesuffix('_test')}-design",
-                {
-                    "subject": name,
-                    **(
-                        {"n_control": n, "n_treatment": model["n_treatment"]}
-                        if analysis["test"] == "wald_test"
-                        else {"n": n}
-                    ),
-                    "squared_cutoff": cutoff,
-                },
-                valid,
-            ),
-        ]
-    if analysis["test"] in (
-        "binomial_exact_one_sided",
-        "binomial_two_sided_test",
-        "binomial_score_test",
-        "binomial_wald_test",
-    ):
-        return _one_sample_expectations(name, analysis)
-    if analysis["test"] == "two_stage":
-        return _two_stage_expectations(name, analysis)
-    raise ValueError(f"unknown analysis {analysis['test']!r}")
+        for premise in method.premises
+    ]
+    return [*shared, *own]
 
 
 def _block(name: str, analysis: dict, start: int = 0) -> list[tuple]:
     """The premises of an analysis followed by its contract rule."""
     steps = [(rule, facts, holds, ()) for rule, facts, holds in _premises(name, analysis)]
     uses = tuple(range(start, start + len(steps)))
-    steps.append((BLOCKS[analysis["test"]][0], {"subject": name}, True, uses))
+    steps.append((FAMILIES[PROVED[analysis["test"]].family][0], {"subject": name}, True, uses))
     return steps
 
 
@@ -1507,7 +1445,7 @@ def _planning_expected(derivation: dict) -> tuple[list[tuple], list[tuple], tupl
     if analysis is not None:
         steps = _block(inner, analysis)
         used.append(len(steps) - 1)
-        assumptions = BLOCKS[analysis["test"]][1]
+        assumptions = FAMILIES[PROVED[analysis["test"]].family][1]
     else:
         assumptions = TWO_STAGE_ASSUMPTIONS
     two_arm = analysis is not None and analysis["test"] == "fisher"
@@ -1677,7 +1615,8 @@ def _blocks(model: dict, units: int, treated: int) -> list[tuple[int, int]] | No
 
 def _randomisation_expected(name: str, subject: dict) -> list[tuple]:
     """The randomisation test's premises, re-evaluated from the serialized subject."""
-    if subject.get("test") != "randomisation":
+    method = PROVED.get(subject.get("test"))
+    if method is None or method.family != "randomisation":
         raise ValueError("the contract does not match the declaration")
     design, null = subject["design"], subject["null"]
     model, alpha = design["model"], Fraction(subject["alpha"])
@@ -2183,7 +2122,7 @@ def _combination(name: str, subject: dict, offset: int = 0, nested: bool = False
             )
             inner_obligations.append(_sampling_expectation(member, analysis))
             null, grade, scope = _statement(analysis["null"]), "proved", "finite_sample"
-            basis = CONTRACT_IDS[analysis.get("alternative", "two_sided")]
+            basis = PROVED["fisher"].contracts[analysis.get("alternative", "")]
             keys.append(basis.split("/")[1])
         elif analysis["test"] == "randomisation":
             if sequential:
@@ -2192,7 +2131,7 @@ def _combination(name: str, subject: dict, offset: int = 0, nested: bool = False
             steps += [(r, f, h, tuple(start + u for u in uses)) for r, f, h, uses in block_steps]
             inner_obligations.append(_sampling_expectation(member, analysis))
             null, grade, scope = SHARP_NULL.statement, "proved", "finite_sample"
-            basis = RANDOMISATION_CONTRACT_ID
+            basis = PROVED["randomisation"].contracts[""]
             keys.append("randomisation_test")
         else:
             raise ValueError("a member's analysis cannot be combined")
@@ -2407,7 +2346,8 @@ def _carried(derivation: dict):
 
 def _association_expected(name: str, subject: dict) -> tuple[list[tuple], tuple[str, ...]]:
     """Fisher's test of association, re-evaluated from the serialized subject."""
-    if subject.get("test") != "fisher_exact":
+    method = PROVED.get(subject.get("test"))
+    if method is None or method.family != "association":
         raise ValueError("the contract does not match the declaration")
     study, null = subject["design"]["model"], subject["null"]
     kind = study["study"]
@@ -2466,21 +2406,15 @@ def _association_expected(name: str, subject: dict) -> tuple[list[tuple], tuple[
     return steps, assumptions
 
 
-def _matched_expected(name: str, subject: dict) -> list[tuple]:
-    """McNemar's test, re-evaluated from the serialized subject."""
-    if subject.get("test") not in ("mcnemar", "mcnemar_asymptotic"):
-        raise ValueError("the contract does not match the declaration")
+def _matched_premises(name: str, subject: dict) -> list[tuple[str, dict, bool]]:
     study, null = subject["design"]["model"], subject["null"]
-    if study.get("study") != "matched_case_control":
-        raise ValueError("McNemar's test needs a matched design")
     pairs = study.get("pairs")
     alpha = Fraction(subject["alpha"])
-    steps = [
+    return [
         (
             "same-model",
             {"subject": name, "design_model": study, "null_model": null["model"]},
             study == null["model"],
-            (),
         ),
         (
             "supported-null",
@@ -2491,34 +2425,27 @@ def _matched_expected(name: str, subject: dict) -> list[tuple]:
                 "supported": ["no_association"],
             },
             null["predicate"] == "no_association",
-            (),
         ),
-        ("level-range", {"subject": name, "alpha": subject["alpha"]}, 0 <= alpha <= 1, ()),
+        ("level-range", {"subject": name, "alpha": subject["alpha"]}, 0 <= alpha <= 1),
         (
             "matched-sampling",
             {"subject": name, "pairs": pairs},
             isinstance(pairs, int) and pairs >= 1,
-            (),
         ),
     ]
-    if subject["test"] == "mcnemar_asymptotic":
-        cutoff = subject["squared_cutoff"]
-        steps.append(
-            (
-                "mcnemar-cutoff",
-                {"subject": name, "squared_cutoff": cutoff},
-                Fraction(cutoff) > 0,
-                (),
-            )
-        )
-    steps.append(("mcnemar-contract", {"subject": name}, True, tuple(range(len(steps)))))
-    return steps
 
 
-def _rate_expected(name: str, subject: dict) -> list[tuple]:
-    """The exact rate test, re-evaluated from the serialized subject."""
-    if subject.get("test") != "rate_test":
+def _matched_expected(name: str, subject: dict) -> list[tuple]:
+    """McNemar's test, re-evaluated from the serialized subject."""
+    method = PROVED.get(subject.get("test"))
+    if method is None or method.family != "matched":
         raise ValueError("the contract does not match the declaration")
+    if subject["design"]["model"].get("study") != "matched_case_control":
+        raise ValueError("McNemar's test needs a matched design")
+    return _block(name, subject)
+
+
+def _rate_premises(name: str, subject: dict) -> list[tuple[str, dict, bool]]:
     study, null = subject["design"]["model"], subject["null"]
     alpha = Fraction(subject["alpha"])
     return [
@@ -2526,7 +2453,6 @@ def _rate_expected(name: str, subject: dict) -> list[tuple]:
             "same-model",
             {"subject": name, "design_model": study, "null_model": null["model"]},
             study == null["model"],
-            (),
         ),
         (
             "supported-null",
@@ -2537,17 +2463,28 @@ def _rate_expected(name: str, subject: dict) -> list[tuple]:
                 "supported": ["no_association"],
             },
             null["predicate"] == "no_association",
-            (),
         ),
-        ("level-range", {"subject": name, "alpha": subject["alpha"]}, 0 <= alpha <= 1, ()),
-        (
-            "person-time-sampling",
-            {"subject": name},
-            study.get("study") == "person_time_cohort",
-            (),
-        ),
-        ("rate-test-contract", {"subject": name}, True, (0, 1, 2, 3)),
+        ("level-range", {"subject": name, "alpha": subject["alpha"]}, 0 <= alpha <= 1),
+        ("person-time-sampling", {"subject": name}, study.get("study") == "person_time_cohort"),
     ]
+
+
+def _rate_expected(name: str, subject: dict) -> list[tuple]:
+    """The exact rate test, re-evaluated from the serialized subject."""
+    method = PROVED.get(subject.get("test"))
+    if method is None or method.family != "rate":
+        raise ValueError("the contract does not match the declaration")
+    return _block(name, subject)
+
+
+# The premises each family of proved methods shares.
+FAMILY_PREMISES = {
+    "two_arm": _analysis_expectations,
+    "one_arm": _one_sample_expectations,
+    "two_stage": _two_stage_expectations,
+    "matched": _matched_premises,
+    "rate": _rate_premises,
+}
 
 
 def _cited_association_expected(name: str, subject: dict, contract: str):
@@ -2633,6 +2570,33 @@ def _sampling_expectation(name: str, analysis: dict) -> tuple[str, dict, bool]:
     return ("fixed-sampling", {"subject": name, "stopping": stopping}, stopping == "fixed")
 
 
+def _randomisation_assumptions(subject: dict) -> tuple[str, ...]:
+    model = subject["design"]["model"]
+    grouped = model.get("randomisation") != "complete"
+    counted = (
+        (POPULATION, COUNTS_DRAWS if "draws" in subject else COUNTS_EVERY_SPLIT)
+        if "population" in model
+        else (AS_DRAWN if "draws" in subject else AS_RANDOMISED,)
+    )
+    return (GROUPED if grouped else RANDOMISED, PRESPECIFIED, *counted, SHARP_NULL_TEXT)
+
+
+def _proved_expected(name: str, subject: dict, family: str) -> tuple[list, list, tuple[str, ...]]:
+    """A proved test's steps, obligations and assumptions, by its method's family."""
+    if family == "association":
+        steps, assumptions = _association_expected(name, subject)
+        return steps, [_sampling_expectation(name, subject)], assumptions
+    if family == "randomisation":
+        return (
+            _randomisation_expected(name, subject),
+            [_sampling_expectation(name, subject)],
+            _randomisation_assumptions(subject),
+        )
+    _, assumptions, sampled = FAMILIES[family]
+    steps = _matched_expected(name, subject) if family == "matched" else _block(name, subject)
+    return steps, [_sampling_expectation(name, subject)] if sampled else [], assumptions
+
+
 def _expected(derivation: dict) -> tuple[list[tuple], list[tuple], tuple[str, ...]]:
     """What the subject implies: required steps, obligation rules, assumptions.
 
@@ -2642,73 +2606,15 @@ def _expected(derivation: dict) -> tuple[list[tuple], list[tuple], tuple[str, ..
     carried = _carried(derivation)
     if carried is not None:
         return carried[:3]
-    if contract in PROPORTION_Z_CONTRACT_IDS.values():
-        if contract != PROPORTION_Z_CONTRACT_IDS.get(subject["test"]):
+    method = PROVED_CONTRACTS.get(contract)
+    if method is not None:
+        variant = subject.get("alternative", "")
+        if subject.get("test") != method.key or contract != method.contracts.get(variant):
             raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [_sampling_expectation(name, subject)], ANALYSIS_ASSUMPTIONS
-    if contract == LIKELIHOOD_RATIO_CONTRACT_ID:
-        if subject.get("test") != "likelihood_ratio_test":
-            raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [_sampling_expectation(name, subject)], ANALYSIS_ASSUMPTIONS
-    if contract == PEARSON_CONTRACT_ID:
-        if subject.get("test") != "pearson_test":
-            raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [_sampling_expectation(name, subject)], ANALYSIS_ASSUMPTIONS
-    if contract == FARRINGTON_MANNING_CONTRACT_ID:
-        if subject.get("test") != "farrington_manning":
-            raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [_sampling_expectation(name, subject)], ANALYSIS_ASSUMPTIONS
-    if contract in CONTRACT_IDS.values():
-        if subject["test"] != "fisher" or contract != CONTRACT_IDS.get(
-            subject.get("alternative", "two_sided")
-        ):
-            raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [_sampling_expectation(name, subject)], ANALYSIS_ASSUMPTIONS
+        return _proved_expected(name, subject, method.family)
     if contract.split("/")[0] in ("tests.regression", "tests.correlation", "tests.survey"):
         steps, assumptions = _cited_association_expected(name, subject, contract)
         return steps, [_sampling_expectation(name, subject)], assumptions
-    if contract == RATE_CONTRACT_ID:
-        assumptions = (POISSON_EVENTS, PERSON_TIME, PRESPECIFIED, RATE_NULL)
-        return _rate_expected(name, subject), [_sampling_expectation(name, subject)], assumptions
-    if contract in (MCNEMAR_CONTRACT_ID, ASYMPTOTIC_MCNEMAR_CONTRACT_ID):
-        if contract != f"tests.association/{subject.get('test')}":
-            raise ValueError("the contract does not match the declaration")
-        assumptions = (PAIRS_SAMPLED, WITHIN_PAIRS, SOURCE_POPULATION, PRESPECIFIED, MATCHED_NULL)
-        return _matched_expected(name, subject), [_sampling_expectation(name, subject)], assumptions
-    if contract == ASSOCIATION_CONTRACT_ID:
-        steps, assumptions = _association_expected(name, subject)
-        return steps, [_sampling_expectation(name, subject)], assumptions
-    if contract == RANDOMISATION_CONTRACT_ID:
-        model = subject["design"]["model"]
-        grouped = model.get("randomisation") != "complete"
-        counted = (
-            (POPULATION, COUNTS_DRAWS if "draws" in subject else COUNTS_EVERY_SPLIT)
-            if "population" in model
-            else (AS_DRAWN if "draws" in subject else AS_RANDOMISED,)
-        )
-        assumptions = (
-            GROUPED if grouped else RANDOMISED,
-            PRESPECIFIED,
-            *counted,
-            SHARP_NULL_TEXT,
-        )
-        return (
-            _randomisation_expected(name, subject),
-            [_sampling_expectation(name, subject)],
-            assumptions,
-        )
-    policy_contracts = {
-        "tests.binomial/binomial_test": "binomial_exact_one_sided",
-        "tests.binomial/binomial_two_sided_test": "binomial_two_sided_test",
-        "tests.binomial/binomial_score_test": "binomial_score_test",
-        "tests.binomial/binomial_wald_test": "binomial_wald_test",
-        "designs.two_stage/two_stage_test": "two_stage",
-    }
-    if contract in policy_contracts:
-        expected = policy_contracts[contract]
-        if subject["test"] != expected:
-            raise ValueError("the contract does not match the declaration")
-        return _block(name, subject), [], BLOCKS[expected][1]
     if contract in ("planning/meets", "planning/sample_size"):
         return _planning_expected(derivation)
     if contract == "multiplicity.bonferroni/bonferroni":

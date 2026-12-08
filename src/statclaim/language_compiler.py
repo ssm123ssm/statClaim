@@ -10,28 +10,21 @@ from statclaim.language import (
     AnalysisIR,
     AssociationAnalysisIR,
     AssociationResultIR,
-    AsymptoticMcNemarAnalysisIR,
     CitedAnalysisIR,
     CitedAssociationIR,
     ComposedFamilyIR,
     DifferenceIntervalIR,
     EffectIntervalIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
     IntervalIR,
-    LikelihoodRatioAnalysisIR,
     MatchedAnalysisIR,
     MatchedIntervalIR,
     MatchedResultIR,
     ObservationIR,
-    OneRateTestIR,
     OneSampleObservationIR,
-    PearsonAnalysisIR,
     ProgramIR,
     ProportionIR,
-    ProportionZAnalysisIR,
-    RandomisationAnalysisIR,
     RateAnalysisIR,
     RateRatioIR,
     RateResultIR,
@@ -40,6 +33,7 @@ from statclaim.language import (
     elaborate,
 )
 from statclaim.language_syntax import Diagnostic, Source, Span
+from statclaim.proved import of
 
 
 @dataclass(frozen=True)
@@ -155,7 +149,6 @@ def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ..
         subject,
         (
             OneSampleObservationIR,
-            OneRateTestIR,
             TwoStageObservationIR,
             IntervalIR,
             DifferenceIntervalIR,
@@ -168,28 +161,19 @@ def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ..
         return ()
     if isinstance(subject, (AssociationResultIR, MatchedResultIR, RateResultIR)):
         subject = subject.analysis
-    if isinstance(subject, RateAnalysisIR):
-        if request.operation != "verify" or subject.plan.stopping == "fixed":
+    method = of(subject)
+    if method is not None:
+        # The method says what early stopping means for it, or nothing if it cannot stop.
+        if (
+            method.sampling is None
+            or request.operation != "verify"
+            or subject.plan.stopping == "fixed"
+        ):
             return ()
         return (
             Diagnostic(
                 "sampling_scope",
-                f"{name}: the rate test assumes follow-up ends without regard to the events. "
-                "Data-dependent stopping needs a design with its own guarantee. This is not "
-                "evidence of inflated error.",
-                _origin(program, subject.plan, request.span),
-                "obligation",
-            ),
-        )
-    if isinstance(subject, (MatchedAnalysisIR, AsymptoticMcNemarAnalysisIR)):
-        if request.operation != "verify" or subject.plan.stopping == "fixed":
-            return ()
-        return (
-            Diagnostic(
-                "sampling_scope",
-                f"{name}: McNemar's test assumes the number of pairs was fixed in advance. "
-                "Data-dependent stopping needs a design with its own guarantee. This is not "
-                "evidence of inflated error.",
+                f"{name}: {method.sampling}",
                 _origin(program, subject.plan, request.span),
                 "obligation",
             ),
@@ -220,32 +204,6 @@ def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ..
                 "obligation",
             ),
         )
-    if isinstance(subject, AssociationAnalysisIR):
-        if request.operation != "verify" or subject.plan.stopping == "fixed":
-            return ()
-        return (
-            Diagnostic(
-                "sampling_scope",
-                f"{name}: Fisher's test of association assumes the study's size was fixed in "
-                "advance. Data-dependent stopping needs a design with its own guarantee. This "
-                "is not evidence of inflated error.",
-                _origin(program, subject.plan, request.span),
-                "obligation",
-            ),
-        )
-    if isinstance(subject, RandomisationAnalysisIR):
-        if request.operation != "verify" or subject.plan.stopping == "fixed":
-            return ()
-        return (
-            Diagnostic(
-                "sampling_scope",
-                f"{name}: the randomisation test counts the splits of a fixed set of units. "
-                "Data-dependent stopping changes which units are analysed and needs a design "
-                "with its own guarantee. This is not evidence of inflated error.",
-                _origin(program, subject.plan, request.span),
-                "obligation",
-            ),
-        )
     if isinstance(subject, ComposedFamilyIR):
         return tuple(_combination_requirements(program, request, name, subject, set()))
     if isinstance(subject, FamilyIR):
@@ -268,24 +226,14 @@ def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ..
     if request.operation == "verify":
         seen_plans: set[int] = set()
         for analysis in analyses:
-            assert isinstance(
-                analysis,
-                (
-                    AnalysisIR,
-                    ProportionZAnalysisIR,
-                    FarringtonManningAnalysisIR,
-                    PearsonAnalysisIR,
-                    LikelihoodRatioAnalysisIR,
-                ),
-            )
+            method = of(analysis)
+            assert method is not None and method.sampling is not None
             if analysis.plan.stopping != "fixed" and id(analysis.plan) not in seen_plans:
                 seen_plans.add(id(analysis.plan))
                 diagnostics.append(
                     Diagnostic(
                         "sampling_scope",
-                        f"{name}: data-dependent stopping needs a justified sampling law before "
-                        "the fixed-sample guarantee can be used. "
-                        "This is not evidence of inflated error.",
+                        f"{name}: {method.sampling}",
                         _origin(program, analysis.plan, request.span),
                         "obligation",
                     )
