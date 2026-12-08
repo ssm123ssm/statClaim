@@ -1,8 +1,16 @@
 """The Farrington–Manning score test of noninferiority."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import fm_certificate, fm_regions, fm_witness
+from statclaim.language.analyses import TYPE_I, _observational_refused, _positive_cutoff
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor, fail
+from statclaim.language.coverage import in_lean
+from statclaim.language.designs import BINOMIAL_ASSUMPTIONS, check_design
+from statclaim.language.ir import HypothesisIR, LevelTestIR, PlanIR
+from statclaim.language_contracts import HypothesisContract
+from statclaim.language_syntax import Span
 from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule, level
 from statclaim.report import certified, planning_report, unmet
 
@@ -61,6 +69,68 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+FARRINGTON_MANNING_CONTRACT = HypothesisContract(
+    ("proportion_difference_at_most",),
+    "p_treatment - p_control <= margin, for a margin strictly between -1 and 0",
+    "The one-sided Farrington–Manning score test uses independent binomial arms and "
+    "fits the arm rates under the boundary of the noninferiority null. Provide a "
+    "positive rational squared critical value and a finite-sample error ceiling.",
+)
+
+
+@dataclass(frozen=True)
+class FarringtonManningAnalysisIR(LevelTestIR):
+    plan: PlanIR
+    hypothesis: HypothesisIR
+    alpha: Fraction
+    squared_cutoff: Fraction
+
+    test = "farrington_manning"
+    contract = FARRINGTON_MANNING_CONTRACT
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> FarringtonManningAnalysisIR:
+    design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
+    _observational_refused(design, "farrington_manning")
+    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "farrington_manning", design.span)
+    if not -1 < null.value.value < 0:
+        fail("domain", "The Farrington–Manning margin must lie between -1 and 0.", null.span)
+    return FarringtonManningAnalysisIR(
+        design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff)
+    )
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.farrington_manning": (
+        _constructor(
+            "farrington_manning",
+            (
+                ("design", PlanIR),
+                ("null", HypothesisIR),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "FarringtonManningAnalysis",
+            build,
+            hypothesis_contract=FarringtonManningAnalysisIR.contract,
+            documentation=FarringtonManningAnalysisIR.contract.guidance,
+            lean=in_lean("analysis", "Modules/FarringtonManning"),
+        ),
+        TYPE_I,
+    ),
+}
 
 
 def report(nc: int, nt: int, margin: Fraction, cutoff: Fraction, alpha: Fraction) -> dict:

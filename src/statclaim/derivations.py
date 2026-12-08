@@ -29,17 +29,13 @@ from statclaim.language import (
     ComposedFamilyIR,
     CountCandidatesIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
     GroupCandidatesIR,
-    LikelihoodRatioAnalysisIR,
     ObservationalStudyIR,
     OneArmCandidatesIR,
     OneSampleAnalysisIR,
-    PearsonAnalysisIR,
     PlannedIntervalIR,
     ProgramIR,
-    ProportionZAnalysisIR,
     RatesIR,
     ReestimationIR,
     SequentialIR,
@@ -52,6 +48,7 @@ from statclaim.language import (
     observational_formula,
     planned_analysis,
 )
+from statclaim.language.ir import LevelTestIR
 from statclaim.look_search import MAX_CANDIDATES as MAX_LOOK_CANDIDATES
 from statclaim.look_search import allocation as look_allocation
 from statclaim.look_search import count as count_looks
@@ -640,13 +637,7 @@ def _fixed(name: str, analysis) -> tuple[str, dict, bool]:
 def _sampling(
     builder: _Builder,
     name: str,
-    analysis: (
-        AnalysisIR
-        | ProportionZAnalysisIR
-        | FarringtonManningAnalysisIR
-        | PearsonAnalysisIR
-        | LikelihoodRatioAnalysisIR
-    ),
+    analysis: LevelTestIR,
 ) -> None:
     builder.settle(*_fixed(name, analysis))
 

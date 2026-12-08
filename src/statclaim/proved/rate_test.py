@@ -1,5 +1,13 @@
 """The exact test of equal incidence rates, given the total events."""
 
+from fractions import Fraction
+
+from statclaim.language.analyses import _simple_binary
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor, fail
+from statclaim.language.coverage import INCIDENCE, in_lean
+from statclaim.language.ir import AssociationNullIR, PersonTimeStudyIR, PlanIR, RateAnalysisIR
+from statclaim.language_syntax import Span
+from statclaim.methods.core import Guarantee
 from statclaim.proved.core import ProvedMethod, level
 from statclaim.report import incidence_report, run_incidence
 
@@ -24,6 +32,53 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
+    "guarantee": FieldSpec(Guarantee, description="The error-rate statement Lean proves."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> RateAnalysisIR:
+    design, null = arguments["design"], arguments["null"]
+    _simple_binary(design, "rate_test", outcome=False)
+    if not isinstance(design.value.model, PersonTimeStudyIR):
+        fail(
+            "type",
+            "rate_test compares incidence rates over person-time, but this design does not "
+            "count person-time. Use person_time_cohort, or fisher_exact to compare counts.",
+            design.span,
+        )
+    if design.value.model != null.value.model:
+        fail(
+            "model_mismatch",
+            "rate_test: the null belongs to a different study. Declare "
+            "no_association(model=...) over the study the design samples.",
+            null.span,
+        )
+    return RateAnalysisIR(design.value, null.value, arguments["alpha"].value)
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.association": (
+        _constructor(
+            "rate_test",
+            (("design", PlanIR), ("null", AssociationNullIR), ("alpha", "level")),
+            "RateAnalysis",
+            build,
+            documentation="The exact test of equal incidence rates: given the total "
+            "events, a two-sided binomial test of the exposed share at the exposed "
+            "share of person-time. Lean proves its level for every rate and any "
+            "person-time, given the total and on average over it.",
+            lean=in_lean("analysis", INCIDENCE),
+        ),
+    ),
+}
 
 
 def describe(test, request) -> dict:

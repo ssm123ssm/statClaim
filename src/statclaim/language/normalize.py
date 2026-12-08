@@ -1,6 +1,8 @@
 """The canonical JSON form of typed objects, for derivations and reports."""
 
+import dataclasses
 from fractions import Fraction
+from typing import Any
 
 from statclaim.association import (
     CELLS,
@@ -11,13 +13,10 @@ from statclaim.language.core import (
     fail,
 )
 from statclaim.language.ir import (
-    AnalysisIR,
     AssignmentIR,
-    AssociationAnalysisIR,
     AssociationNullIR,
     AssociationResultIR,
     AssociationTableIR,
-    AsymptoticMcNemarAnalysisIR,
     CalculationResultIR,
     CandidatesIR,
     CaseControlStudyIR,
@@ -37,7 +36,6 @@ from statclaim.language.ir import (
     ExponentialSurvivalIR,
     ExposurePrevalenceIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
     FieldIR,
     GroupCandidatesIR,
@@ -46,9 +44,7 @@ from statclaim.language.ir import (
     IncidenceRatesIR,
     IntervalCandidatesIR,
     IntervalIR,
-    LikelihoodRatioAnalysisIR,
     LookCandidatesIR,
-    MatchedAnalysisIR,
     MatchedIntervalIR,
     MatchedPairsIR,
     MatchedResultIR,
@@ -61,15 +57,11 @@ from statclaim.language.ir import (
     OddsPerSdIR,
     OneArmCandidatesIR,
     OneArmModelIR,
-    OneSampleAnalysisIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
-    OneSampleTwoSidedAnalysisIR,
     OutcomeIR,
     OutcomeMeansIR,
     OutcomeNullIR,
     OutcomePrevalenceIR,
-    PearsonAnalysisIR,
     PersonTimeStudyIR,
     PlanIR,
     PlannedIntervalIR,
@@ -77,9 +69,6 @@ from statclaim.language.ir import (
     PrecisionTargetIR,
     PriorIR,
     ProportionIR,
-    ProportionZAnalysisIR,
-    RandomisationAnalysisIR,
-    RateAnalysisIR,
     RateIR,
     RateRatioIR,
     RateResultIR,
@@ -95,7 +84,6 @@ from statclaim.language.ir import (
     StratumIR,
     TotalCandidatesIR,
     TwoArmModelIR,
-    TwoStageAnalysisIR,
     TwoStageCandidatesIR,
     TwoStageModelIR,
     TwoStageObservationIR,
@@ -106,6 +94,7 @@ from statclaim.matched import (
 )
 from statclaim.methods import NULL_FORMS, OUTCOMES
 from statclaim.observational_planning import SEARCH_KEYS as GROUP_SEARCH_KEYS
+from statclaim.proved import ProvedMethod, code, hook, of
 
 
 def _study_extras(study: "ObservationalStudyIR") -> dict:
@@ -155,8 +144,24 @@ def _with_design_effect(point: dict, value) -> dict:
     return point if effect is None else {**point, "design_effect": str(effect)}
 
 
+def _proved(value: Any, method: ProvedMethod) -> dict:
+    """A proved method's test: its key, the fields its file lists that the test stores,
+    and what picks among the method's variants, when it has any."""
+    stored = {field.name for field in dataclasses.fields(value)}
+    result: dict[str, object] = {"test": method.key}
+    for key, spec in code(method).FIELDS.items():
+        name = spec.attribute or key
+        if name in stored and not (spec.optional and getattr(value, name) is None):
+            result[key] = normalize(getattr(value, name))
+    variant = hook(method, "variant")
+    return {**result, **variant(value)} if variant is not None else result
+
+
 def normalize(value: object) -> object:
     """Serialize semantic objects, without implying a proof or executing a backend."""
+    proved = of(value)
+    if proved is not None:
+        return _proved(value, proved)
     match value:
         case Fraction():
             return str(value)
@@ -237,13 +242,6 @@ def normalize(value: object) -> object:
                 "outcome": outcome,
                 **_study_extras(value),
             }
-        case RateAnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha):
-            return {
-                "test": "rate_test",
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-            }
         case ObservedEventsIR(model=model):
             return {
                 "model": normalize(model),
@@ -272,13 +270,6 @@ def normalize(value: object) -> object:
                 "outcome": outcome,
                 **_study_extras(value),
             }
-        case MatchedAnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha):
-            return {
-                "test": "mcnemar",
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-            }
         case MatchedPairsIR(model=model):
             return {"model": normalize(model), **dict(zip(PAIR_CELLS, value.cells, strict=True))}
         case MatchedResultIR(analysis=analysis, observed=observed):
@@ -301,23 +292,6 @@ def normalize(value: object) -> object:
                 "alpha": str(alpha),
                 **({"adjusted_for": list(value.covariates)} if value.covariates else {}),
             }
-        case AssociationAnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha):
-            return {
-                "test": "fisher_exact",
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-            }
-        case RandomisationAnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha, draws=draws):
-            result = {
-                "test": "randomisation",
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-            }
-            if draws is not None:
-                result["draws"] = draws
-            return result
         case CitedAnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha, method=method):
             result = {
                 "test": method.key,
@@ -337,45 +311,6 @@ def normalize(value: object) -> object:
             result = {"predicate": predicate, "model": normalize(model)}
             if predicate != "equal_proportions":
                 result["value"] = str(bound)
-            return result
-        case LikelihoodRatioAnalysisIR(plan, hypothesis, alpha, cutoff):
-            return {
-                "test": value.test,
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-                "ratio_cutoff": str(cutoff),
-            }
-        case PearsonAnalysisIR(plan, hypothesis, alpha, cutoff, correction):
-            return {
-                "test": value.test,
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-                "squared_cutoff": str(cutoff),
-                "correction": correction,
-            }
-        case (
-            ProportionZAnalysisIR(plan, hypothesis, alpha, cutoff)
-            | AsymptoticMcNemarAnalysisIR(plan, hypothesis, alpha, cutoff)
-            | FarringtonManningAnalysisIR(plan, hypothesis, alpha, cutoff)
-        ):
-            return {
-                "test": value.test,
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-                "squared_cutoff": str(cutoff),
-            }
-        case AnalysisIR(plan=plan, hypothesis=hypothesis, alpha=alpha, alternative=alternative):
-            result = {
-                "test": "fisher",
-                "design": normalize(plan),
-                "null": normalize(hypothesis),
-                "alpha": str(alpha),
-            }
-            if alternative != "two_sided":
-                result["alternative"] = alternative
             return result
         case ComposedFamilyIR(
             analyses=analyses, alpha=alpha, mode=mode, weights=weights, transitions=transitions
@@ -545,37 +480,8 @@ def normalize(value: object) -> object:
             return {"distribution": "beta", "a": a, "b": b}
         case RuleIR(rule=rule):
             return rule.to_dict()
-        case TwoStageAnalysisIR(design=design, rule=rule, null_rate=rate):
-            return {
-                "test": "two_stage",
-                "design": normalize(design),
-                "rule": normalize(rule),
-                "null_rate": str(rate),
-            }
         case OneArmModelIR(n=n):
             return {"module": "one_arm_binomial", "n": n}
-        case OneSampleScoreAnalysisIR(model, rate, alpha, cutoff):
-            return {
-                "test": value.test,
-                "model": normalize(model),
-                "null_rate": str(rate),
-                "alpha": str(alpha),
-                "squared_cutoff": str(cutoff),
-            }
-        case OneSampleTwoSidedAnalysisIR(model, rate, alpha):
-            return {
-                "test": value.test,
-                "model": normalize(model),
-                "null_rate": str(rate),
-                "alpha": str(alpha),
-            }
-        case OneSampleAnalysisIR(model=model, null_rate=rate, alpha=alpha):
-            return {
-                "test": "binomial_exact_one_sided",
-                "model": normalize(model),
-                "null_rate": str(rate),
-                "alpha": str(alpha),
-            }
         case TwoStageObservationIR(
             analysis=analysis, stage1_responses=first, stage2_responses=second
         ):

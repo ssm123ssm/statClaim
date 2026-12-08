@@ -1,6 +1,6 @@
 # One file per method in Python
 
-Status: in progress (steps 1 and 2 done).
+Status: in progress (steps 1 to 3 done).
 
 ## Aim
 

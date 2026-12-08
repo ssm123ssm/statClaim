@@ -1,5 +1,12 @@
 """The two-stage test of one response rate, with an interim stop."""
 
+from fractions import Fraction
+
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor
+from statclaim.language.coverage import TWO_STAGE, in_lean
+from statclaim.language.ir import RuleIR, TwoStageAnalysisIR, TwoStageModelIR
+from statclaim.language.points import _probability
+from statclaim.language_syntax import Span
 from statclaim.proved.core import ProvedMethod
 
 METHOD = ProvedMethod(
@@ -17,6 +24,38 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(TwoStageModelIR),
+    "rule": FieldSpec(RuleIR),
+    "null_rate": FieldSpec(Fraction),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> TwoStageAnalysisIR:
+    return TwoStageAnalysisIR(
+        arguments["design"].value,
+        arguments["rule"].value,
+        _probability(arguments["null_rate"], "null_rate"),
+    )
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "designs.two_stage": (
+        _constructor(
+            "two_stage_test",
+            (("design", TwoStageModelIR), ("rule", RuleIR), ("null_rate", "number")),
+            "TwoStageAnalysis",
+            build,
+            documentation="The complete policy: stages, interim stop, final decision "
+            "and the null response rate it tests.",
+            lean=in_lean("analysis", TWO_STAGE),
+        ),
+    ),
+}
 
 
 def reading(test) -> str:

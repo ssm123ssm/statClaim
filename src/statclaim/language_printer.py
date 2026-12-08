@@ -14,10 +14,12 @@ them. A mismatch means the compiler and this reading disagree about what a file 
 import json
 from collections.abc import Callable, Sequence
 from contextvars import ContextVar
+from fractions import Fraction
 from random import Random
 from typing import Any
 
-from statclaim.wald import PROPORTION_Z_TESTS
+from statclaim.language.ir import RuleIR
+from statclaim.proved import ProvedMethod, by_key, code, hook
 
 RESULTS = ("VerificationResultIR", "CalculationResultIR")
 PIECES = {
@@ -28,7 +30,6 @@ PIECES = {
 # What the two-arm shorthands take; any other entry needs two_arm(assignment, outcome).
 SHORTHAND = {"module", "n_control", "n_treatment", "better", "population", "outcome_name"}
 LOOKS = ("alpha_spending", "group_sequential")
-NOT_FISHER = {"greater": "fisher_one_sided", "margin": "difference_test"}
 UNNAMED = "<expression>"
 
 
@@ -371,74 +372,15 @@ class _Printer:
 
     def analysis(self, value: dict) -> str:
         test = value["test"]
+        method = by_key().get(test)
+        if method is not None:
+            return self.proved(method, value)
         common = [
             ("test", "", str),
             ("design", "design", self.nested),
             ("null", "null", self.nested),
             ("alpha", "alpha", _number),
         ]
-        if test == "fisher":
-            name = NOT_FISHER.get(value.get("alternative", "two_sided"), "fisher")
-            if "alternative" in value and value["alternative"] not in NOT_FISHER:
-                raise Unprintable(f"Unknown alternative {value['alternative']!r}.")
-            return _call(name, self.arguments(value, [*common, ("alternative", "", str)]))
-        if test == "likelihood_ratio_test":
-            return _call(
-                test,
-                self.arguments(
-                    value,
-                    [
-                        *common,
-                        ("ratio_cutoff", "ratio_cutoff", _number),
-                    ],
-                ),
-            )
-        if test == "pearson_test":
-            return _call(
-                test,
-                self.arguments(
-                    value,
-                    [
-                        *common,
-                        ("squared_cutoff", "squared_cutoff", _number),
-                        ("correction", "correction", _string),
-                    ],
-                ),
-            )
-        if test in (*PROPORTION_Z_TESTS, "mcnemar_asymptotic", "farrington_manning"):
-            return _call(
-                test,
-                self.arguments(value, [*common, ("squared_cutoff", "squared_cutoff", _number)]),
-            )
-        if test == "randomisation":
-            fields = [*common, ("draws", "draws", _integer)]
-            return _call("randomisation_test", self.arguments(value, fields))
-        if test == "two_stage":
-            fields = [
-                ("test", "", str),
-                ("design", "design", self.nested),
-                ("rule", "rule", self.rule),
-                ("null_rate", "null_rate", _number),
-            ]
-            return _call("two_stage_test", self.arguments(value, fields))
-        if test in (
-            "binomial_exact_one_sided",
-            "binomial_two_sided_test",
-            "binomial_score_test",
-            "binomial_wald_test",
-        ):
-            fields = [
-                ("test", "", str),
-                ("model", "model", self.nested),
-                ("null_rate", "null_rate", _number),
-                ("alpha", "alpha", _number),
-            ]
-            if test == "binomial_two_sided_test":
-                return _call(test, self.arguments(value, fields))
-            if test != "binomial_exact_one_sided":
-                fields.append(("squared_cutoff", "squared_cutoff", _number))
-                return _call(test, self.arguments(value, fields))
-            return _call("binomial_test", self.arguments(value, fields))
         if "method" in value:
             references = _list(value.get("references", []))
             if len(references) > 1:
@@ -456,6 +398,20 @@ class _Printer:
             return _call(test, arguments)
         fields = [*common, ("adjusted_for", "adjusted_for", _strings)]
         return _call(test, self.arguments(value, fields))
+
+    def proved(self, method: ProvedMethod, value: dict) -> str:
+        """A proved method's test, written by the constructor its record names: the first
+        its file declares, unless the method picks one."""
+        pick = hook(method, "constructor_for")
+        first = next(iter(code(method).CONSTRUCTORS.values()))[0].name
+        name, value = pick(value) if pick is not None else (first, value)
+        if name is None:
+            raise Unprintable(f"No constructor of {method.key} writes {value!r}.")
+        write = {Fraction: _number, int: _integer, str: _string, RuleIR: self.rule}
+        fields: list[tuple[str, str, Any]] = [("test", "", str)]
+        for key, spec in code(method).FIELDS.items():
+            fields.append((key, key, write.get(spec.kind, self.nested)))
+        return _call(name, self.arguments(value, fields))
 
     def rule(self, value: object) -> str:
         if not isinstance(value, dict):

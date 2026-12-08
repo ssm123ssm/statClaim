@@ -1,8 +1,16 @@
 """The unpooled Wald test of equal proportions."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import table_certificate, table_witness, unbalanced_wald_weights
+from statclaim.language.analyses import TYPE_I, _observational_refused, _positive_cutoff
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor
+from statclaim.language.coverage import in_lean
+from statclaim.language.designs import BINOMIAL_ASSUMPTIONS, check_design
+from statclaim.language.ir import HypothesisIR, PlanIR, ProportionZAnalysisIR
+from statclaim.language_contracts import HypothesisContract
+from statclaim.language_syntax import Span
 from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule, level
 from statclaim.report import proportion_z_report, run_proportion_z
 from statclaim.wald import find_certificate, find_counterexample
@@ -58,6 +66,61 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+WALD_CONTRACT = HypothesisContract(
+    ("equal_proportions",),
+    "p_treatment = p_control (equal arm success probabilities)",
+    "The two-sided unpooled Wald analysis uses fixed binomial arms and a positive rational "
+    "squared critical value. Alpha is the requested finite-sample error ceiling.",
+)
+
+
+@dataclass(frozen=True)
+class WaldAnalysisIR(ProportionZAnalysisIR):
+    test = "wald_test"
+    contract = WALD_CONTRACT
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> WaldAnalysisIR:
+    design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
+    _observational_refused(design, "wald_test")
+    model = design.value.model
+    check_design(model, BINOMIAL_ASSUMPTIONS, "wald_test", design.span)
+    return WaldAnalysisIR(
+        design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff)
+    )
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.wald": (
+        _constructor(
+            "wald_test",
+            (
+                ("design", PlanIR),
+                ("null", HypothesisIR),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "WaldAnalysis",
+            build,
+            hypothesis_contract=WALD_CONTRACT,
+            documentation=WALD_CONTRACT.guidance,
+            lean=in_lean("analysis", "Modules/Wald", "Modules/UnpooledWald", "Modules/WaldBound"),
+        ),
+        TYPE_I,
+    ),
+}
 
 POOLED, TITLE = False, "Unpooled Wald test"
 

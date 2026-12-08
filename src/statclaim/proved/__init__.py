@@ -6,8 +6,15 @@ from the entries; adding a method is one file here and its name in `NAMES`. Shar
 find a value's method with `of` and call its code; none of them names a method.
 
 A method's file defines its entry, `METHOD` (`core.ProvedMethod`): data only, which the
-independent checker reads with its own code. Its code, which shared modules call through
-`hook`, may define:
+independent checker reads with its own code. The language reads its typed class, named by
+the entry's binding, and:
+    FIELDS                         its public fields, in the order of its canonical record
+    CONSTRUCTORS                   its constructors, by the module that offers them; the
+                                   registry puts them where that module says PROVED, or adds
+                                   the module where its list says PROVED_MODULES
+    variant(test)                  record fields that pick among its constructors
+    constructor_for(record)        the constructor that writes a record, and the rest
+Its code, which shared modules call through `hook`, may define:
     describe(test, request)        its report before it runs
     run(test, request, options)    its report once run (options: project, output, timeout)
     reading(test)                  how the studio reads it
@@ -33,7 +40,18 @@ from typing import Any
 
 from statclaim.proved.core import Premise, ProvedMethod, Rule
 
-__all__ = ["NAMES", "Premise", "ProvedMethod", "Rule", "by_key", "code", "hook", "methods", "of"]
+__all__ = [
+    "NAMES",
+    "Premise",
+    "ProvedMethod",
+    "Rule",
+    "by_key",
+    "code",
+    "hook",
+    "methods",
+    "of",
+    "typed",
+]
 
 NAMES = (
     "fisher",
@@ -57,9 +75,6 @@ NAMES = (
 
 @cache
 def _modules() -> tuple[ModuleType, ...]:
-    # The files build on the language, and the language's registry reads them: load the
-    # language first, so a file never starts loading from inside the registry.
-    importlib.import_module("statclaim.language")
     return tuple(importlib.import_module(f"statclaim.proved.{name}") for name in NAMES)
 
 
@@ -93,6 +108,11 @@ def hook(method: ProvedMethod | None, name: str) -> Any:
     return None if method is None else getattr(code(method), name, None)
 
 
+def typed(method: ProvedMethod) -> type:
+    """The class of the method's typed tests."""
+    return getattr(code(method), method.binding)
+
+
 def of(value: object) -> ProvedMethod | None:
     """The method of a typed test: its class, or the nearest base class that declares one."""
     bindings = _bindings()
@@ -114,3 +134,8 @@ def __getattr__(name: str) -> object:
     if name == "RULES":
         return {rule: text for m in methods() for rule, text in m.rules.items()}
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+# The files build on the language, and the language's registry loads them: whichever is
+# imported first, the language loads before any method's file, once these names exist.
+import statclaim.language  # noqa: E402, F401

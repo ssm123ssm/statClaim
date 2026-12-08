@@ -22,22 +22,18 @@ from statclaim.language.core import (
     _constructor,
     fail,
 )
-from statclaim.language.coverage import CITED
+from statclaim.language.coverage import CITED, CORE, POLICY, PROGRAM, in_lean
 from statclaim.language.designs import (
-    BINOMIAL_ASSUMPTIONS,
     _check_direction,
     _check_named_outcomes,
-    _fitting,
     check_design,
 )
 from statclaim.language.ir import (
     EXACT_CONTRACT_IDS,
     AnalysisIR,
-    AssociationAnalysisIR,
     AssociationNullIR,
     AssociationResultIR,
     AssociationTableIR,
-    AsymptoticMcNemarAnalysisIR,
     CaseControlStudyIR,
     CitedAnalysisIR,
     CitedAssociationIR,
@@ -48,10 +44,8 @@ from statclaim.language.ir import (
     EffectIntervalIR,
     FamilyIR,
     FamilyLikeIR,
-    FarringtonManningAnalysisIR,
     HypothesisIR,
-    LikelihoodRatioAnalysisIR,
-    MatchedAnalysisIR,
+    LevelTestIR,
     MatchedIntervalIR,
     MatchedPairsIR,
     MatchedResultIR,
@@ -60,13 +54,10 @@ from statclaim.language.ir import (
     ObservationalStudyIR,
     ObservationIR,
     ObservedEventsIR,
-    PearsonAnalysisIR,
     PersonTimeStudyIR,
     PlanIR,
     ProportionIR,
-    ProportionZAnalysisIR,
     RandomisationAnalysisIR,
-    RateAnalysisIR,
     RateRatioIR,
     RateResultIR,
     SequentialIR,
@@ -99,15 +90,6 @@ from statclaim.methods.observational import (
 )
 from statclaim.methods.observational import (
     METHODS as OBSERVATIONAL_METHODS,
-)
-from statclaim.planning import (
-    MAX_MARGIN_ARM,
-)
-from statclaim.randomisation import (
-    MAX_DRAWS,
-    MAX_UNITS,
-    count_splits,
-    splits_needed,
 )
 
 
@@ -197,80 +179,6 @@ def _no_effect(arguments: dict[str, LocatedValue], span: Span) -> SharpNullIR:
     if not isinstance(model.value, TwoArmModelIR):
         fail("type", "no_effect is a null for a two-arm model.", model.span)
     return SharpNullIR(model.value)
-
-
-def _randomisation_test(arguments: dict[str, LocatedValue], span: Span) -> RandomisationAnalysisIR:
-    design, alpha = arguments["design"], arguments["alpha"]
-    _observational_refused(design, "randomisation_test")
-    assignment = design.value.model.assignment
-    unit, units, treated = assignment.randomised_units
-    if assignment.randomisation is None:
-        constructor = "cluster_assignment" if assignment.clustered else "assignment"
-        fail(
-            "undeclared_randomisation",
-            "randomisation_test needs the assignment to say how it was randomised: its level "
-            "follows from the randomisation alone. If every split of the "
-            f"{units} {unit}s into arms of these sizes was equally likely, declare "
-            f'randomisation="complete" in {constructor}(...); for strata or blocks, declare '
-            'randomisation="stratified" with strata=[...] or "blocked" with block_size=...',
-            design.span,
-        )
-    if assignment.population == "per_protocol":
-        model = design.value.model
-        others = "fisher" if model.outcome == "binary" else next(iter(_fitting(model)), "")
-        fail(
-            "population_mismatch",
-            "randomisation_test needs every randomised unit analysed, in the arm it was "
-            "assigned to: its level comes from how exactly those units were randomised. The "
-            'assignment declares population="per_protocol", which leaves out units excluded '
-            "after randomisation, so the units analysed were not randomised as a set. Analyse "
-            'everyone randomised and declare population="randomised"'
-            + (
-                f"; for a per-protocol analysis, use another test, such as {others}, whose "
-                "claim says it covers the per-protocol population only."
-                if others
-                else "."
-            ),
-            design.span,
-        )
-    if units > MAX_UNITS:
-        fail(
-            "domain",
-            f"randomisation_test supports up to {MAX_UNITS} randomised units; this design has "
-            f"{units}.",
-            design.span,
-        )
-    if alpha.value == 0:
-        fail("domain", "alpha must be positive for this test.", alpha.span)
-    drawn = arguments.get("draws")
-    draws = drawn.value if drawn is not None else None
-    if draws is not None:
-        assert drawn is not None  # draws is None without it
-        if not 1 <= draws <= MAX_DRAWS:
-            fail("domain", f"draws must be a whole number from 1 to {MAX_DRAWS}.", drawn.span)
-        if Fraction(1, draws + 1) > alpha.value:
-            fail(
-                "never_rejects",
-                f"With {draws} drawn assignments, no Monte Carlo p-value is below "
-                f"1/{draws + 1}, which is above the level {alpha.value}. The test can never "
-                f"reject. Draw at least {splits_needed(alpha.value) - 1}.",
-                drawn.span,
-            )
-        return RandomisationAnalysisIR(design.value, arguments["null"].value, alpha.value, draws)
-    splits = count_splits(assignment.groups)
-    if Fraction(1, splits) > alpha.value:
-        grouped = assignment.randomisation != "complete"
-        layout = f", in {len(assignment.groups)} strata or blocks" if grouped else ""
-        fail(
-            "never_rejects",
-            f"With {units} {unit}s, {treated} treated{layout}, there are {splits} equally likely "
-            f"splits, so no p-value is below 1/{splits}, which is above the level "
-            f"{alpha.value}. The test can never reject. It needs at least "
-            f"{splits_needed(alpha.value)} splits: randomise more {unit}s, use fewer strata or "
-            "larger blocks, or use a larger level.",
-            design.span,
-        )
-    return RandomisationAnalysisIR(design.value, arguments["null"].value, alpha.value)
 
 
 def _observational_refused(design: LocatedValue, test: str) -> None:
@@ -428,36 +336,6 @@ def _no_association(arguments: dict[str, LocatedValue], span: Span) -> Associati
     return AssociationNullIR(arguments["model"].value)
 
 
-def _fisher_exact(arguments: dict[str, LocatedValue], span: Span) -> AssociationAnalysisIR:
-    design, null = arguments["design"], arguments["null"]
-    _matched_refused(
-        design,
-        "fisher_exact ignores the matching, so its guarantee does not apply to matched pairs. "
-        "Use mcnemar for a matched study.",
-    )
-    _rates_refused(
-        design,
-        "fisher_exact compares counts of participants; a person-time cohort counts events over "
-        "person-time. Use rate_test.",
-    )
-    _simple_binary(design, "fisher_exact")
-    if not isinstance(design.value.model, ObservationalStudyIR):
-        fail(
-            "type",
-            "fisher_exact tests association in an observational study, but this design is a "
-            "randomised trial. Use fisher from tests.fisher to compare randomised arms.",
-            design.span,
-        )
-    if design.value.model != null.value.model:
-        fail(
-            "model_mismatch",
-            "fisher_exact: the null belongs to a different study. Declare "
-            "no_association(model=...) over the study the design samples.",
-            null.span,
-        )
-    return AssociationAnalysisIR(design.value, null.value, arguments["alpha"].value)
-
-
 def _matched_refused(argument: LocatedValue, message: str) -> None:
     model = argument.value.model if isinstance(argument.value, PlanIR) else argument.value
     if isinstance(model, MatchedStudyIR):
@@ -484,35 +362,6 @@ def _observed_pairs(arguments: dict[str, LocatedValue], span: Span) -> MatchedPa
     if problem:
         fail("domain", problem, span)
     return MatchedPairsIR(model, *cells)
-
-
-def _mcnemar(arguments: dict[str, LocatedValue], span: Span) -> MatchedAnalysisIR:
-    design, null = arguments["design"], arguments["null"]
-    _simple_binary(design, "mcnemar", outcome=False)
-    if not isinstance(design.value.model, MatchedStudyIR):
-        fail(
-            "type",
-            "mcnemar tests matched pairs, but this design is not matched. For unmatched "
-            "groups use fisher_exact.",
-            design.span,
-        )
-    if design.value.model != null.value.model:
-        fail(
-            "model_mismatch",
-            "mcnemar: the null belongs to a different study. Declare no_association(model=...) "
-            "over the study the design samples.",
-            null.span,
-        )
-    return MatchedAnalysisIR(design.value, null.value, arguments["alpha"].value)
-
-
-def _mcnemar_asymptotic(
-    arguments: dict[str, LocatedValue], span: Span
-) -> AsymptoticMcNemarAnalysisIR:
-    matched = _mcnemar(arguments, span)
-    _simple_binary(arguments["design"], "mcnemar_asymptotic")
-    cutoff = _positive_cutoff(arguments["squared_cutoff"])
-    return AsymptoticMcNemarAnalysisIR(matched.plan, matched.hypothesis, matched.alpha, cutoff)
 
 
 def _matched_result(arguments: dict[str, LocatedValue], span: Span) -> ClaimIR:
@@ -575,26 +424,6 @@ def _observed_events(arguments: dict[str, LocatedValue], span: Span) -> Observed
     except ValueError as error:
         fail("domain", str(error), span)
     return events
-
-
-def _rate_test(arguments: dict[str, LocatedValue], span: Span) -> RateAnalysisIR:
-    design, null = arguments["design"], arguments["null"]
-    _simple_binary(design, "rate_test", outcome=False)
-    if not isinstance(design.value.model, PersonTimeStudyIR):
-        fail(
-            "type",
-            "rate_test compares incidence rates over person-time, but this design does not "
-            "count person-time. Use person_time_cohort, or fisher_exact to compare counts.",
-            design.span,
-        )
-    if design.value.model != null.value.model:
-        fail(
-            "model_mismatch",
-            "rate_test: the null belongs to a different study. Declare "
-            "no_association(model=...) over the study the design samples.",
-            null.span,
-        )
-    return RateAnalysisIR(design.value, null.value, arguments["alpha"].value)
 
 
 def _rate_result(arguments: dict[str, LocatedValue], span: Span) -> ClaimIR:
@@ -862,75 +691,10 @@ def _effect_interval(measure: str) -> Callable:
     return build
 
 
-def _fisher(alternative: str) -> Callable:
-    def build(arguments: dict[str, LocatedValue], span: Span) -> AnalysisIR:
-        plan, hypothesis = arguments["design"].value, arguments["null"].value
-        test = "fisher" if alternative == "two_sided" else "fisher_one_sided"
-        _observational_refused(arguments["design"], test)
-        check_design(plan.model, BINOMIAL_ASSUMPTIONS, test, arguments["design"].span)
-        return AnalysisIR(plan, hypothesis, arguments["alpha"].value, alternative)
-
-    return build
-
-
-def _proportion_z(analysis: type[ProportionZAnalysisIR]) -> Callable:
-    def build(arguments: dict[str, LocatedValue], span: Span) -> ProportionZAnalysisIR:
-        design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
-        _observational_refused(design, analysis.test)
-        model = design.value.model
-        check_design(model, BINOMIAL_ASSUMPTIONS, analysis.test, design.span)
-        if analysis.test == "score_test" and model.n_control != model.n_treatment:
-            fail("unequal_arm_sizes", "This test requires equal sizes in both arms.", design.span)
-        return analysis(
-            design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff)
-        )
-
-    return build
-
-
 def _positive_cutoff(cutoff: LocatedValue) -> Fraction:
     if cutoff.value <= 0:
         fail("domain", "squared_cutoff must be strictly positive.", cutoff.span)
     return cutoff.value
-
-
-def _likelihood_ratio_test(
-    arguments: dict[str, LocatedValue], span: Span
-) -> LikelihoodRatioAnalysisIR:
-    design, null, cutoff = (arguments[key] for key in ("design", "null", "ratio_cutoff"))
-    _observational_refused(design, "likelihood_ratio_test")
-    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "likelihood_ratio_test", design.span)
-    if cutoff.value <= 1:
-        fail("domain", "ratio_cutoff must be greater than one.", cutoff.span)
-    return LikelihoodRatioAnalysisIR(
-        design.value, null.value, arguments["alpha"].value, cutoff.value
-    )
-
-
-def _pearson_test(arguments: dict[str, LocatedValue], span: Span) -> PearsonAnalysisIR:
-    design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
-    _observational_refused(design, "pearson_test")
-    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "pearson_test", design.span)
-    correction = cast(
-        Choice["none", "yates"],
-        _choice(arguments, "correction", {"none": None, "yates": None}, "none"),
-    )
-    return PearsonAnalysisIR(
-        design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff), correction
-    )
-
-
-def _farrington_manning(
-    arguments: dict[str, LocatedValue], span: Span
-) -> FarringtonManningAnalysisIR:
-    design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
-    _observational_refused(design, "farrington_manning")
-    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "farrington_manning", design.span)
-    if not -1 < null.value.value < 0:
-        fail("domain", "The Farrington–Manning margin must lie between -1 and 0.", null.span)
-    return FarringtonManningAnalysisIR(
-        design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff)
-    )
 
 
 def _difference(
@@ -950,24 +714,6 @@ def _difference(
         return HypothesisIR(arguments["model"].value, canonical, bound.value)
 
     return build
-
-
-def _difference_test(arguments: dict[str, LocatedValue], span: Span) -> AnalysisIR:
-    plan, null, alpha = arguments["design"].value, arguments["null"], arguments["alpha"]
-    _observational_refused(arguments["design"], "difference_test")
-    if not -1 < null.value.value < 1:
-        fail("domain", "The margin must lie strictly between -1 and 1.", null.span)
-    if alpha.value == 0:
-        fail("domain", "alpha must be positive for this test.", alpha.span)
-    check_design(plan.model, BINOMIAL_ASSUMPTIONS, "difference_test", arguments["design"].span)
-    if max(plan.model.n_control, plan.model.n_treatment) > MAX_MARGIN_ARM:
-        fail(
-            "domain",
-            f"The exact difference test currently supports up to {MAX_MARGIN_ARM} per arm; "
-            "larger designs take too long to verify.",
-            arguments["design"].span,
-        )
-    return AnalysisIR(plan, null.value, alpha.value, "margin")
 
 
 def _members(
@@ -1257,3 +1003,13 @@ def _claim(
     return lambda args, span: ClaimIR(
         kind, args[argument].value, args[argument].name or "<expression>"
     )
+
+
+# One constructor shared by every module whose analyses carry a Type I claim.
+TYPE_I = _constructor(
+    "typeI",
+    (("analysis", LevelTestIR),),
+    "TypeIClaim",
+    _claim("typeI", "analysis"),
+    lean=in_lean("claim", PROGRAM, CORE, POLICY),
+)

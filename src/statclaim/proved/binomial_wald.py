@@ -1,9 +1,21 @@
 """The two-sided one-sample Wald test of one response rate."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import one_sample_score_probability
-from statclaim.proved.binomial_score import CUTOFF, CUTOFF_RULE, ONE_SAMPLE_Z, report
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor
+from statclaim.language.coverage import in_lean
+from statclaim.language.ir import OneArmModelIR
+from statclaim.language_syntax import Span
+from statclaim.proved.binomial_score import (
+    CUTOFF,
+    CUTOFF_RULE,
+    ONE_SAMPLE_Z,
+    OneSampleScoreAnalysisIR,
+    report,
+)
+from statclaim.proved.binomial_score import build as score_test
 from statclaim.proved.core import ProvedMethod, level
 from statclaim.report import certified
 
@@ -25,6 +37,47 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+@dataclass(frozen=True)
+class OneSampleWaldAnalysisIR(OneSampleScoreAnalysisIR):
+    test = "binomial_wald_test"
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "model": FieldSpec(OneArmModelIR),
+    "null_rate": FieldSpec(Fraction),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> OneSampleWaldAnalysisIR:
+    score = score_test(arguments, span)
+    return OneSampleWaldAnalysisIR(score.model, score.null_rate, score.alpha, score.squared_cutoff)
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.binomial": (
+        _constructor(
+            "binomial_wald_test",
+            (
+                ("model", OneArmModelIR),
+                ("null_rate", "number"),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "OneSampleWaldAnalysis",
+            build,
+            documentation="Two-sided one-sample Wald rule for a binomial response "
+            "rate equal to null_rate. The variance uses the observed proportion. "
+            "Lean checks the exact rejection probability at the null rate.",
+            lean=in_lean("analysis", "Modules/OneSampleScore"),
+        ),
+    ),
+}
 
 CUTOFF_FIELD, ESTIMATED, RULE = True, True, "Wald"
 

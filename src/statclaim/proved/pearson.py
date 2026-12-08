@@ -1,8 +1,18 @@
 """Pearson's chi-square test of equal proportions, with or without Yates' correction."""
 
+from dataclasses import dataclass
 from fractions import Fraction
+from typing import Literal as Choice
+from typing import cast
 
 from statclaim.asymptotic import pearson_weights, table_certificate, table_witness
+from statclaim.language.analyses import TYPE_I, _choice, _observational_refused, _positive_cutoff
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor
+from statclaim.language.coverage import in_lean
+from statclaim.language.designs import BINOMIAL_ASSUMPTIONS, check_design
+from statclaim.language.ir import HypothesisIR, LevelTestIR, PlanIR
+from statclaim.language_contracts import HypothesisContract
+from statclaim.language_syntax import Span
 from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule, level
 from statclaim.report import certified, planning_report, unmet
 
@@ -55,6 +65,72 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+PEARSON_CONTRACT = HypothesisContract(
+    ("equal_proportions",),
+    "p_treatment = p_control (equal arm success probabilities)",
+    "Pearson's two-by-two chi-square rule uses independent binomial arms and a positive "
+    "rational squared critical value. The correction can be none or yates.",
+)
+
+
+@dataclass(frozen=True)
+class PearsonAnalysisIR(LevelTestIR):
+    plan: PlanIR
+    hypothesis: HypothesisIR
+    alpha: Fraction
+    squared_cutoff: Fraction
+    correction: Choice["none", "yates"]
+
+    test = "pearson_test"
+    contract = PEARSON_CONTRACT
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+    "correction": FieldSpec(str, description="Continuity correction, none or yates."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> PearsonAnalysisIR:
+    design, null, cutoff = (arguments[key] for key in ("design", "null", "squared_cutoff"))
+    _observational_refused(design, "pearson_test")
+    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "pearson_test", design.span)
+    correction = cast(
+        Choice["none", "yates"],
+        _choice(arguments, "correction", {"none": None, "yates": None}, "none"),
+    )
+    return PearsonAnalysisIR(
+        design.value, null.value, arguments["alpha"].value, _positive_cutoff(cutoff), correction
+    )
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.pearson": (
+        _constructor(
+            "pearson_test",
+            (
+                ("design", PlanIR),
+                ("null", HypothesisIR),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+                ("correction", "string", True),
+            ),
+            "PearsonAnalysis",
+            build,
+            hypothesis_contract=PearsonAnalysisIR.contract,
+            documentation=PearsonAnalysisIR.contract.guidance,
+            lean=in_lean("analysis", "Modules/Pearson"),
+        ),
+        TYPE_I,
+    ),
+}
 
 
 def report(nc: int, nt: int, cutoff: Fraction, alpha: Fraction, *, corrected: bool) -> dict:

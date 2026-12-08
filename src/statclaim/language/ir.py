@@ -27,14 +27,9 @@ from statclaim.language.core import (
     LocatedValue,
 )
 from statclaim.language_contracts import (
-    FARRINGTON_MANNING_CONTRACT,
     FISHER_CONTRACT,
-    LIKELIHOOD_RATIO_CONTRACT,
     MARGIN_CONTRACT,
     ONE_SIDED_FISHER_CONTRACT,
-    PEARSON_CONTRACT,
-    SCORE_CONTRACT,
-    WALD_CONTRACT,
     HypothesisContract,
 )
 from statclaim.language_syntax import (
@@ -368,52 +363,6 @@ class ProportionZAnalysisIR(LevelTestIR):
 
     test: ClassVar[str]
     contract: ClassVar[HypothesisContract]
-
-
-@dataclass(frozen=True)
-class WaldAnalysisIR(ProportionZAnalysisIR):
-    test = "wald_test"
-    contract = WALD_CONTRACT
-
-
-@dataclass(frozen=True)
-class ScoreAnalysisIR(ProportionZAnalysisIR):
-    test = "score_test"
-    contract = SCORE_CONTRACT
-
-
-@dataclass(frozen=True)
-class LikelihoodRatioAnalysisIR(LevelTestIR):
-    plan: PlanIR
-    hypothesis: HypothesisIR
-    alpha: Fraction
-    ratio_cutoff: Fraction
-
-    test = "likelihood_ratio_test"
-    contract = LIKELIHOOD_RATIO_CONTRACT
-
-
-@dataclass(frozen=True)
-class PearsonAnalysisIR(LevelTestIR):
-    plan: PlanIR
-    hypothesis: HypothesisIR
-    alpha: Fraction
-    squared_cutoff: Fraction
-    correction: Choice["none", "yates"]
-
-    test = "pearson_test"
-    contract = PEARSON_CONTRACT
-
-
-@dataclass(frozen=True)
-class FarringtonManningAnalysisIR(LevelTestIR):
-    plan: PlanIR
-    hypothesis: HypothesisIR
-    alpha: Fraction
-    squared_cutoff: Fraction
-
-    test = "farrington_manning"
-    contract = FARRINGTON_MANNING_CONTRACT
 
 
 # Every null hypothesis: the classes derived from NullIR.
@@ -771,16 +720,6 @@ class MatchedAnalysisIR(LevelTestIR, PlannableIR):
         # mcnemar refuses a design that is not a matched study.
         assert isinstance(model, MatchedStudyIR)
         return MatchedTest(model.pairs, self.alpha, model.exposure, model.outcome)
-
-
-@dataclass(frozen=True)
-class AsymptoticMcNemarAnalysisIR(LevelTestIR):
-    plan: PlanIR
-    hypothesis: AssociationNullIR
-    alpha: Fraction
-    squared_cutoff: Fraction
-
-    test = "mcnemar_asymptotic"
 
 
 @dataclass(frozen=True)
@@ -1407,26 +1346,6 @@ class OneRateTestIR(LevelTestIR):
 
 
 @dataclass(frozen=True)
-class OneSampleTwoSidedAnalysisIR(OneRateTestIR):
-    """The two-sided exact binomial test: rejects a count when the null probability of the
-    counts no more likely than it is at most alpha."""
-
-    test = "binomial_two_sided_test"
-
-
-@dataclass(frozen=True)
-class OneSampleScoreAnalysisIR(OneRateTestIR):
-    test = "binomial_score_test"
-
-    squared_cutoff: Fraction
-
-
-@dataclass(frozen=True)
-class OneSampleWaldAnalysisIR(OneSampleScoreAnalysisIR):
-    test = "binomial_wald_test"
-
-
-@dataclass(frozen=True)
 class OneSampleObservationIR:
     analysis: OneSampleAnalysisIR
     responses: int
@@ -1724,17 +1643,12 @@ class ClaimIR:
             return subject.guarantee
         if isinstance(subject, ComposedFamilyIR):
             return subject.lower().guarantee
-        if self.kind == "typeI" and isinstance(
-            subject,
-            (
-                AnalysisIR,
-                ProportionZAnalysisIR,
-                FarringtonManningAnalysisIR,
-                AsymptoticMcNemarAnalysisIR,
-                PearsonAnalysisIR,
-                LikelihoodRatioAnalysisIR,
-            ),
+        if (
+            self.kind == "typeI"
+            and isinstance(subject, LevelTestIR)
+            and hasattr(subject, "hypothesis")
         ):
+            subject = cast(Any, subject)
             return Guarantee(
                 "type_I_error",
                 "at_most",

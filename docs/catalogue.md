@@ -358,6 +358,14 @@ Two-sided Fisher analysis for the equality null and one-sided analysis for "trea
   The one-sided Fisher analysis tests whether the treatment's success probability exceeds the control's. Its null is proportion_difference_at_most(model=..., value=0). A nonzero margin is a different question and needs an analysis that supports it. Use equal_proportions with fisher(...) for a two-sided question.
   Required null: p_treatment - p_control <= 0 (the treatment is no better than the control); same model required.
 
+### `tests.difference` — Analyses and claims
+
+Exact test of p_treatment - p_control <= margin, for non-inferiority (negative margin) or superiority (zero). Its error bound covers the whole null. Up to 120 participants per arm.
+
+- `difference_test(design: StudyDesign, null: Hypothesis, alpha: level) -> Analysis`
+  The exact difference test rejects when the treatment's observed success proportion exceeds the control's by enough. Its null is proportion_difference_at_most(model=..., value=margin). A negative margin is a non-inferiority question; zero is superiority.
+  Required null: p_treatment - p_control <= margin, for a margin strictly between -1 and 1; same model required.
+
 ### `tests.wald` — Analyses and claims
 
 Two-sided unpooled Wald rule for equal proportions and fixed binomial arms. Lean checks a uniform finite-sample Type I error ceiling for the specified cutoff.
@@ -376,21 +384,21 @@ Two-sided pooled score test for equal binomial proportions and balanced fixed ar
   Required null: p_treatment = p_control (equal arm success probabilities); same model required.
 - `typeI(analysis: Analysis) -> TypeIClaim`
 
-### `tests.likelihood_ratio` — Analyses and claims
-
-Binomial likelihood-ratio test of equal proportions. Lean checks the exact rule at a rational likelihood-ratio cutoff over every common probability.
-
-- `likelihood_ratio_test(design: StudyDesign, null: Hypothesis, ratio_cutoff: number, alpha: level) -> LikelihoodRatioAnalysis`
-  The binomial likelihood-ratio test uses independent fixed arms and a rational likelihood-ratio cutoff greater than one.
-  Required null: p_treatment = p_control (equal arm success probabilities); same model required.
-- `typeI(analysis: Analysis) -> TypeIClaim`
-
 ### `tests.pearson` — Analyses and claims
 
 Pearson's two-by-two chi-square rule for independent fixed binomial arms, with optional Yates correction. Lean checks a finite-sample Type I claim.
 
 - `pearson_test(design: StudyDesign, null: Hypothesis, squared_cutoff: number, alpha: level, correction?: string) -> PearsonAnalysis`
   Pearson's two-by-two chi-square rule uses independent binomial arms and a positive rational squared critical value. The correction can be none or yates.
+  Required null: p_treatment = p_control (equal arm success probabilities); same model required.
+- `typeI(analysis: Analysis) -> TypeIClaim`
+
+### `tests.likelihood_ratio` — Analyses and claims
+
+Binomial likelihood-ratio test of equal proportions. Lean checks the exact rule at a rational likelihood-ratio cutoff over every common probability.
+
+- `likelihood_ratio_test(design: StudyDesign, null: Hypothesis, ratio_cutoff: number, alpha: level) -> LikelihoodRatioAnalysis`
+  The binomial likelihood-ratio test uses independent fixed arms and a rational likelihood-ratio cutoff greater than one.
   Required null: p_treatment = p_control (equal arm success probabilities); same model required.
 - `typeI(analysis: Analysis) -> TypeIClaim`
 
@@ -442,14 +450,14 @@ Fisher's exact test of no association in an observational 2x2 study, proved in L
 
 - `fisher_exact(design: StudyDesign, null: AssociationNull, alpha: level) -> AssociationAnalysis`
   Fisher's exact test of no association in an observational 2x2 study. Lean proves its level for every design: with group sizes fixed by a cohort or case-control study, and with only the total fixed, by averaging over the number exposed. The bound concerns association, not an effect of the exposure.
-- `rate_test(design: StudyDesign, null: AssociationNull, alpha: level) -> RateAnalysis`
-  The exact test of equal incidence rates: given the total events, a two-sided binomial test of the exposed share at the exposed share of person-time. Lean proves its level for every rate and any person-time, given the total and on average over it.
-- `rate_result(analysis: RateAnalysis, events: ObservedEvents) -> ResultClaim`
-  Claim about the exact p-value and decision of the rate test for the observed events, with the test's Type I bound.
 - `mcnemar(design: StudyDesign, null: AssociationNull, alpha: level) -> MatchedAnalysis`
   McNemar's exact test of no association within matched pairs: given the discordant pairs, a two-sided binomial test at one half. Lean proves its level given the number of discordant pairs and on average over it.
 - `mcnemar_asymptotic(design: StudyDesign, null: AssociationNull, squared_cutoff: number, alpha: level) -> AsymptoticMcNemarAnalysis`
   McNemar's two-sided chi-square test without continuity correction. Its finite-sample Type I error is checked over all discordance probabilities in the fixed matched-pairs design.
+- `rate_test(design: StudyDesign, null: AssociationNull, alpha: level) -> RateAnalysis`
+  The exact test of equal incidence rates: given the total events, a two-sided binomial test of the exposed share at the exposed share of person-time. Lean proves its level for every rate and any person-time, given the total and on average over it.
+- `rate_result(analysis: RateAnalysis, events: ObservedEvents) -> ResultClaim`
+  Claim about the exact p-value and decision of the rate test for the observed events, with the test's Type I bound.
 - `matched_result(analysis: MatchedAnalysis, pairs: MatchedPairs) -> ResultClaim`
   Claim about the exact p-value and decision of McNemar's test for the observed pairs, with the test's Type I bound.
 - `association_result(analysis: AssociationAnalysis, table: AssociationTable) -> ResultClaim`
@@ -516,14 +524,6 @@ Design-based tests for complex survey samples, with strata, clusters or weights:
 - `rao_scott_test(design: StudyDesign, null: AssociationNull, alpha: level) -> CitedAssociation`
   Rao-Scott adjusted chi-squared test of association in a 2x2 survey table. Fits cross-sectional studies with a binary outcome. Its guarantee is cited from the literature and not checked by Lean.
 - `typeI(analysis: Analysis) -> TypeIClaim`
-
-### `tests.difference` — Analyses and claims
-
-Exact test of p_treatment - p_control <= margin, for non-inferiority (negative margin) or superiority (zero). Its error bound covers the whole null. Up to 120 participants per arm.
-
-- `difference_test(design: StudyDesign, null: Hypothesis, alpha: level) -> Analysis`
-  The exact difference test rejects when the treatment's observed success proportion exceeds the control's by enough. Its null is proportion_difference_at_most(model=..., value=margin). A negative margin is a non-inferiority question; zero is superiority.
-  Required null: p_treatment - p_control <= margin, for a margin strictly between -1 and 1; same model required.
 
 ### `multiplicity.bonferroni` — Multiplicity and composition
 
@@ -679,12 +679,12 @@ One-sided exact binomial test for a single arm. Type I error is checked for ever
   One arm with n independent binary responses.
 - `binomial_test(model: OneArmModel, null_rate: number, alpha: level) -> OneSampleAnalysis`
   One-sided exact binomial test. Null: response rate <= null_rate. Rejects at the smallest response count whose upper tail probability at null_rate is at most alpha.
-- `binomial_two_sided_test(model: OneArmModel, null_rate: number, alpha: level) -> OneSampleTwoSidedAnalysis`
-  Two-sided exact binomial test of a response rate equal to null_rate. Rejects a count when the probability at null_rate of the counts no more likely than it is at most alpha. Lean proves the Type I bound for every sample size, null rate and level.
 - `binomial_score_test(model: OneArmModel, null_rate: number, squared_cutoff: number, alpha: level) -> OneSampleScoreAnalysis`
   Two-sided one-sample score rule for a binomial response rate equal to null_rate. Lean checks the exact rejection probability at that rate against the requested finite-sample ceiling.
 - `binomial_wald_test(model: OneArmModel, null_rate: number, squared_cutoff: number, alpha: level) -> OneSampleWaldAnalysis`
   Two-sided one-sample Wald rule for a binomial response rate equal to null_rate. The variance uses the observed proportion. Lean checks the exact rejection probability at the null rate.
+- `binomial_two_sided_test(model: OneArmModel, null_rate: number, alpha: level) -> OneSampleTwoSidedAnalysis`
+  Two-sided exact binomial test of a response rate equal to null_rate. Rejects a count when the probability at null_rate of the counts no more likely than it is at most alpha. Lean proves the Type I bound for every sample size, null rate and level.
 - `typeI(analysis: Analysis) -> TypeIClaim`
 - `confidence_interval(model: OneArmModel, count: integer, level: number) -> IntervalClaim`
   Exact (Clopper-Pearson) confidence interval for the response rate. Endpoints are rounded outward to four decimals, so coverage is at least the stated level for every true rate.

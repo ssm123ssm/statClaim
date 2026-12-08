@@ -1,8 +1,14 @@
 """The two-sided one-sample score test of one response rate."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import one_sample_score_probability
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor, fail
+from statclaim.language.coverage import in_lean
+from statclaim.language.ir import OneArmModelIR, OneRateTestIR
+from statclaim.language_syntax import Span
+from statclaim.proved.binomial_exact_one_sided import build as one_sided
 from statclaim.proved.core import Premise, ProvedMethod, Rule, level
 from statclaim.report import certified, planning_report
 
@@ -38,6 +44,52 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+@dataclass(frozen=True)
+class OneSampleScoreAnalysisIR(OneRateTestIR):
+    test = "binomial_score_test"
+
+    squared_cutoff: Fraction
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "model": FieldSpec(OneArmModelIR),
+    "null_rate": FieldSpec(Fraction),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> OneSampleScoreAnalysisIR:
+    test = one_sided(arguments, span)
+    cutoff = arguments["squared_cutoff"]
+    if cutoff.value <= 0:
+        fail("domain", "squared_cutoff must be strictly positive.", cutoff.span)
+    return OneSampleScoreAnalysisIR(test.model, test.null_rate, test.alpha, cutoff.value)
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.binomial": (
+        _constructor(
+            "binomial_score_test",
+            (
+                ("model", OneArmModelIR),
+                ("null_rate", "number"),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "OneSampleScoreAnalysis",
+            build,
+            documentation="Two-sided one-sample score rule for a binomial response "
+            "rate equal to null_rate. Lean checks the exact rejection probability "
+            "at that rate against the requested finite-sample ceiling.",
+            lean=in_lean("analysis", "Modules/OneSampleScore"),
+        ),
+    ),
+}
 
 CUTOFF_FIELD, ESTIMATED, RULE = True, False, "score"
 

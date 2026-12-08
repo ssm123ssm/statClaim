@@ -31,24 +31,16 @@ from statclaim.language.ir import (
     LookCandidatesIR,
     OneArmCandidatesIR,
     OneArmModelIR,
-    OneSampleAnalysisIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
-    OneSampleTwoSidedAnalysisIR,
-    OneSampleWaldAnalysisIR,
     PrecisionTargetIR,
     PriorIR,
     RuleIR,
     SizingIR,
     TotalCandidatesIR,
     TwoArmTestIR,
-    TwoStageAnalysisIR,
     TwoStageCandidatesIR,
     TwoStageModelIR,
     TwoStageObservationIR,
-)
-from statclaim.language.points import (
-    _probability,
 )
 from statclaim.language_syntax import (
     Span,
@@ -158,35 +150,6 @@ def _one_arm(arguments: dict[str, LocatedValue], span: Span) -> OneArmModelIR:
     if not 1 <= n.value <= MAX_ONE_ARM:
         fail("domain", f"n must be between 1 and {MAX_ONE_ARM}.", n.span)
     return OneArmModelIR(n.value)
-
-
-def _binomial_test(arguments: dict[str, LocatedValue], span: Span) -> OneSampleAnalysisIR:
-    rate = arguments["null_rate"]
-    if not 0 < rate.value < 1:
-        fail("domain", "null_rate must lie strictly between 0 and 1.", rate.span)
-    return OneSampleAnalysisIR(arguments["model"].value, rate.value, arguments["alpha"].value)
-
-
-def _binomial_two_sided_test(
-    arguments: dict[str, LocatedValue], span: Span
-) -> OneSampleTwoSidedAnalysisIR:
-    test = _binomial_test(arguments, span)
-    return OneSampleTwoSidedAnalysisIR(test.model, test.null_rate, test.alpha)
-
-
-def _binomial_score_test(
-    arguments: dict[str, LocatedValue], span: Span
-) -> OneSampleScoreAnalysisIR:
-    test = _binomial_test(arguments, span)
-    cutoff = arguments["squared_cutoff"]
-    if cutoff.value <= 0:
-        fail("domain", "squared_cutoff must be strictly positive.", cutoff.span)
-    return OneSampleScoreAnalysisIR(test.model, test.null_rate, test.alpha, cutoff.value)
-
-
-def _binomial_wald_test(arguments: dict[str, LocatedValue], span: Span) -> OneSampleWaldAnalysisIR:
-    score = _binomial_score_test(arguments, span)
-    return OneSampleWaldAnalysisIR(score.model, score.null_rate, score.alpha, score.squared_cutoff)
 
 
 def _responses(arguments: dict[str, LocatedValue], span: Span) -> OneSampleObservationIR:
@@ -487,11 +450,3 @@ def _stage_data(completed: bool) -> Callable:
         return observation
 
     return build
-
-
-def _two_stage_test(arguments: dict[str, LocatedValue], span: Span) -> TwoStageAnalysisIR:
-    return TwoStageAnalysisIR(
-        arguments["design"].value,
-        arguments["rule"].value,
-        _probability(arguments["null_rate"], "null_rate"),
-    )

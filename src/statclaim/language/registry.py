@@ -1,5 +1,7 @@
 """Every module a .stat file can use, with its constructors and documentation."""
 
+from collections.abc import Iterator
+
 from statclaim.association import (
     CELLS,
     MEASURES,
@@ -9,6 +11,7 @@ from statclaim.incidence import (
     PROPORTIONS,
 )
 from statclaim.language.analyses import (
+    TYPE_I,
     _association_result,
     _case_control,
     _cited_association_constructor,
@@ -19,35 +22,24 @@ from statclaim.language.analyses import (
     _cross_sectional,
     _declared_test,
     _difference,
-    _difference_test,
     _effect_interval,
     _family,
     _familywise,
-    _farrington_manning,
-    _fisher,
-    _fisher_exact,
     _fixed_sequence,
     _graphical,
     _group_sequential,
-    _likelihood_ratio_test,
     _matched_case_control,
     _matched_result,
-    _mcnemar,
-    _mcnemar_asymptotic,
     _no_association,
     _no_effect,
     _observe,
     _observed_events,
     _observed_pairs,
     _observed_table,
-    _pearson_test,
     _person_time_cohort,
     _proportion,
-    _proportion_z,
-    _randomisation_test,
     _rate_ratio,
     _rate_result,
-    _rate_test,
     _sequential,
 )
 from statclaim.language.checks import (
@@ -58,6 +50,8 @@ from statclaim.language.checks import (
     _single_proportion,
 )
 from statclaim.language.core import (
+    PROVED,
+    PROVED_MODULES,
     Constructor,
     Module,
     _constructor,
@@ -100,17 +94,13 @@ from statclaim.language.ir import (
     AnalysisIR,
     AssignmentIR,
     AssociationAnalysisIR,
-    AssociationNullIR,
     AssociationTableIR,
     CandidateSpaceIR,
     CitedAnalysisIR,
     ClaimIR,
     EstimableModelIR,
     FamilyLikeIR,
-    FarringtonManningAnalysisIR,
     HypothesisIR,
-    LevelTestIR,
-    LikelihoodRatioAnalysisIR,
     MatchedAnalysisIR,
     MatchedPairsIR,
     MatchedStudyIR,
@@ -125,7 +115,6 @@ from statclaim.language.ir import (
     OneSampleObservationIR,
     OutcomeIR,
     OutcomeModelIR,
-    PearsonAnalysisIR,
     PersonTimeStudyIR,
     PlanIR,
     PlannableIR,
@@ -134,16 +123,12 @@ from statclaim.language.ir import (
     PriorIR,
     RateAnalysisIR,
     RateIR,
-    RuleIR,
-    ScoreAnalysisIR,
     SequentialIR,
     StudyModelIR,
     TargetIR,
     TwoArmTestIR,
     TwoStageAnalysisIR,
-    TwoStageModelIR,
     TwoStageObservationIR,
-    WaldAnalysisIR,
 )
 from statclaim.language.operations import (
     _calculation,
@@ -175,10 +160,6 @@ from statclaim.language.points import (
 )
 from statclaim.language.searches import (
     _allocated,
-    _binomial_score_test,
-    _binomial_test,
-    _binomial_two_sided_test,
-    _binomial_wald_test,
     _candidates,
     _cluster_counts,
     _cluster_sizes,
@@ -195,13 +176,8 @@ from statclaim.language.searches import (
     _threshold_rule,
     _two_stage_candidates,
     _two_stage_model,
-    _two_stage_test,
 )
 from statclaim.language_contracts import (
-    FISHER_CONTRACT,
-    MARGIN_CONTRACT,
-    ONE_SIDED_FISHER_CONTRACT,
-    RANDOMISATION_CONTRACT,
     HypothesisContract,
 )
 from statclaim.matched import (
@@ -217,6 +193,7 @@ from statclaim.methods.observational import (
 from statclaim.observational_planning import (
     MAX_PLANNED_PAIRS,
 )
+from statclaim.proved import code, methods
 
 # Always available, with the same argument checking as module constructors.
 # Their builders validate claims only; evaluate records execution slots below.
@@ -260,16 +237,6 @@ FAMILYWISE = _constructor(
     "FamilywiseClaim",
     _familywise,
     lean=in_lean("claim", PROGRAM, COMPOSITION),
-)
-
-
-# One constructor shared by every module whose analyses carry a Type I claim.
-TYPE_I = _constructor(
-    "typeI",
-    (("analysis", LevelTestIR),),
-    "TypeIClaim",
-    _claim("typeI", "analysis"),
-    lean=in_lean("claim", PROGRAM, CORE, POLICY),
 )
 
 
@@ -521,10 +488,32 @@ STUDY_NAMES_DOCUMENTATION = (
 )
 
 
+def _with_methods(*modules: Module) -> Iterator[Module]:
+    """The modules with the proved methods' constructors (see statclaim.proved): each goes
+    where its module says PROVED, and a module only methods declare goes where the list
+    says PROVED_MODULES, in the methods' order."""
+    added: dict[str, list[Constructor]] = {}
+    for method in methods():
+        for name, constructors in code(method).CONSTRUCTORS.items():
+            added.setdefault(name, []).extend(constructors)
+    declared = {module.name for module in modules}
+    for module in modules:
+        own = module.constructors
+        at = next((i for i, c in enumerate(own) if c is PROVED), None)
+        if module is PROVED_MODULES:
+            yield from (Module(n, tuple(c)) for n, c in added.items() if n not in declared)
+        elif at is not None:
+            yield Module(module.name, (*own[:at], *added.pop(module.name), *own[at + 1 :]))
+        elif module.name in added:
+            raise ValueError(f"{module.name} lists no place for its methods' constructors.")
+        else:
+            yield module
+
+
 # Extending this registry adds vocabulary and typed builders; parsing is unchanged.
 MODULES = {
     module.name: module
-    for module in (
+    for module in _with_methods(
         *(_outcome_module(outcome) for outcome in OUTCOMES.values() if not outcome.builtin),
         Module(
             "tests.declared",
@@ -642,146 +631,7 @@ MODULES = {
                 ),
             ),
         ),
-        Module(
-            "tests.fisher",
-            (
-                _constructor(
-                    "fisher",
-                    (("design", PlanIR), ("null", HypothesisIR), ("alpha", "level")),
-                    "Analysis",
-                    _fisher("two_sided"),
-                    hypothesis_contract=FISHER_CONTRACT,
-                    documentation=FISHER_CONTRACT.guidance,
-                    lean=in_lean("analysis", "Modules/Fisher", "Modules/FisherRegion"),
-                ),
-                _constructor(
-                    "fisher_one_sided",
-                    (("design", PlanIR), ("null", HypothesisIR), ("alpha", "level")),
-                    "Analysis",
-                    _fisher("greater"),
-                    hypothesis_contract=ONE_SIDED_FISHER_CONTRACT,
-                    documentation=ONE_SIDED_FISHER_CONTRACT.guidance,
-                    lean=in_lean("analysis", "Modules/FisherOneSided"),
-                ),
-            ),
-        ),
-        *(
-            Module(
-                f"tests.{name}",
-                (
-                    _constructor(
-                        analysis.test,
-                        (
-                            ("design", PlanIR),
-                            ("null", HypothesisIR),
-                            ("squared_cutoff", "number"),
-                            ("alpha", "level"),
-                        ),
-                        analysis.__name__.removesuffix("IR"),
-                        _proportion_z(analysis),
-                        hypothesis_contract=analysis.contract,
-                        documentation=analysis.contract.guidance,
-                        lean=in_lean(
-                            "analysis", "Modules/Wald", "Modules/UnpooledWald", "Modules/WaldBound"
-                        ),
-                    ),
-                    TYPE_I,
-                ),
-            )
-            for name, analysis in (("wald", WaldAnalysisIR), ("score", ScoreAnalysisIR))
-        ),
-        Module(
-            "tests.likelihood_ratio",
-            (
-                _constructor(
-                    "likelihood_ratio_test",
-                    (
-                        ("design", PlanIR),
-                        ("null", HypothesisIR),
-                        ("ratio_cutoff", "number"),
-                        ("alpha", "level"),
-                    ),
-                    "LikelihoodRatioAnalysis",
-                    _likelihood_ratio_test,
-                    hypothesis_contract=LikelihoodRatioAnalysisIR.contract,
-                    documentation=LikelihoodRatioAnalysisIR.contract.guidance,
-                    lean=in_lean(
-                        "analysis",
-                        "Modules/LikelihoodRatio",
-                        "Foundations/BinomialPolynomial",
-                        "Foundations/PolynomialBound",
-                    ),
-                ),
-                TYPE_I,
-            ),
-        ),
-        Module(
-            "tests.pearson",
-            (
-                _constructor(
-                    "pearson_test",
-                    (
-                        ("design", PlanIR),
-                        ("null", HypothesisIR),
-                        ("squared_cutoff", "number"),
-                        ("alpha", "level"),
-                        ("correction", "string", True),
-                    ),
-                    "PearsonAnalysis",
-                    _pearson_test,
-                    hypothesis_contract=PearsonAnalysisIR.contract,
-                    documentation=PearsonAnalysisIR.contract.guidance,
-                    lean=in_lean("analysis", "Modules/Pearson"),
-                ),
-                TYPE_I,
-            ),
-        ),
-        Module(
-            "tests.farrington_manning",
-            (
-                _constructor(
-                    "farrington_manning",
-                    (
-                        ("design", PlanIR),
-                        ("null", HypothesisIR),
-                        ("squared_cutoff", "number"),
-                        ("alpha", "level"),
-                    ),
-                    "FarringtonManningAnalysis",
-                    _farrington_manning,
-                    hypothesis_contract=FarringtonManningAnalysisIR.contract,
-                    documentation=FarringtonManningAnalysisIR.contract.guidance,
-                    lean=in_lean("analysis", "Modules/FarringtonManning"),
-                ),
-                TYPE_I,
-            ),
-        ),
-        Module(
-            "tests.randomisation",
-            (
-                _constructor(
-                    "randomisation_test",
-                    (
-                        ("design", PlanIR),
-                        ("null", NullIR),
-                        ("alpha", "level"),
-                        ("draws", "integer", True),
-                    ),
-                    "RandomisationAnalysis",
-                    _randomisation_test,
-                    hypothesis_contract=RANDOMISATION_CONTRACT,
-                    documentation="Randomisation test of the sharp null. Its level follows "
-                    "from the randomisation declared on the assignment, and Lean proves it "
-                    "for every test statistic fixed in advance; no distribution is assumed. "
-                    "With cluster_assignment the clusters are randomised, so the test "
-                    "permutes clusters. Without draws the p-value counts every possible "
-                    "assignment; with draws=B it compares the observed assignment with B "
-                    "drawn at random, which Lean also proves. " + RANDOMISATION_CONTRACT.guidance,
-                    lean=in_lean("analysis", RANDOMISATION),
-                ),
-                TYPE_I,
-            ),
-        ),
+        PROVED_MODULES,
         Module(
             "models.observational",
             (
@@ -908,29 +758,7 @@ MODULES = {
         Module(
             "tests.association",
             (
-                _constructor(
-                    "fisher_exact",
-                    (("design", PlanIR), ("null", AssociationNullIR), ("alpha", "level")),
-                    "AssociationAnalysis",
-                    _fisher_exact,
-                    documentation="Fisher's exact test of no association in an observational "
-                    "2x2 study. Lean proves its level for every design: with group sizes "
-                    "fixed by a cohort or case-control study, and with only the total fixed, "
-                    "by averaging over the number exposed. The bound concerns association, "
-                    "not an effect of the exposure.",
-                    lean=in_lean("analysis", ASSOCIATION),
-                ),
-                _constructor(
-                    "rate_test",
-                    (("design", PlanIR), ("null", AssociationNullIR), ("alpha", "level")),
-                    "RateAnalysis",
-                    _rate_test,
-                    documentation="The exact test of equal incidence rates: given the total "
-                    "events, a two-sided binomial test of the exposed share at the exposed "
-                    "share of person-time. Lean proves its level for every rate and any "
-                    "person-time, given the total and on average over it.",
-                    lean=in_lean("analysis", INCIDENCE),
-                ),
+                PROVED,
                 _constructor(
                     "rate_result",
                     (("analysis", RateAnalysisIR), ("events", ObservedEventsIR)),
@@ -939,32 +767,6 @@ MODULES = {
                     documentation="Claim about the exact p-value and decision of the rate test "
                     "for the observed events, with the test's Type I bound.",
                     lean=in_lean("claim", RESULTS, INCIDENCE),
-                ),
-                _constructor(
-                    "mcnemar",
-                    (("design", PlanIR), ("null", AssociationNullIR), ("alpha", "level")),
-                    "MatchedAnalysis",
-                    _mcnemar,
-                    documentation="McNemar's exact test of no association within matched "
-                    "pairs: given the discordant pairs, a two-sided binomial test at one half. "
-                    "Lean proves its level given the number of discordant pairs and on "
-                    "average over it.",
-                    lean=in_lean("analysis", MATCHED),
-                ),
-                _constructor(
-                    "mcnemar_asymptotic",
-                    (
-                        ("design", PlanIR),
-                        ("null", AssociationNullIR),
-                        ("squared_cutoff", "number"),
-                        ("alpha", "level"),
-                    ),
-                    "AsymptoticMcNemarAnalysis",
-                    _mcnemar_asymptotic,
-                    documentation="McNemar's two-sided chi-square test without continuity "
-                    "correction. Its finite-sample Type I error is checked over all "
-                    "discordance probabilities in the fixed matched-pairs design.",
-                    lean=in_lean("analysis", "Modules/McNemarAsymptotic"),
                 ),
                 _constructor(
                     "matched_result",
@@ -1059,20 +861,6 @@ MODULES = {
                 ("tests.correlation", CORRELATION),
                 ("tests.survey", SURVEY),
             )
-        ),
-        Module(
-            "tests.difference",
-            (
-                _constructor(
-                    "difference_test",
-                    (("design", PlanIR), ("null", HypothesisIR), ("alpha", "level")),
-                    "Analysis",
-                    _difference_test,
-                    hypothesis_contract=MARGIN_CONTRACT,
-                    documentation=MARGIN_CONTRACT.guidance,
-                    lean=in_lean("analysis", "Modules/DifferenceTest"),
-                ),
-            ),
         ),
         Module(
             "multiplicity.bonferroni",
@@ -1853,15 +1641,7 @@ MODULES = {
                     "design is certified; the ranking is a calculation.",
                     lean=in_lean("planning", TWO_STAGE),
                 ),
-                _constructor(
-                    "two_stage_test",
-                    (("design", TwoStageModelIR), ("rule", RuleIR), ("null_rate", "number")),
-                    "TwoStageAnalysis",
-                    _two_stage_test,
-                    documentation="The complete policy: stages, interim stop, final decision "
-                    "and the null response rate it tests.",
-                    lean=in_lean("analysis", TWO_STAGE),
-                ),
+                PROVED,
             ),
         ),
         Module(
@@ -1896,57 +1676,7 @@ MODULES = {
                     documentation="One arm with n independent binary responses.",
                     lean=in_lean("model", ONE_SAMPLE),
                 ),
-                _constructor(
-                    "binomial_test",
-                    (("model", OneArmModelIR), ("null_rate", "number"), ("alpha", "level")),
-                    "OneSampleAnalysis",
-                    _binomial_test,
-                    documentation="One-sided exact binomial test. Null: response rate <= "
-                    "null_rate. Rejects at the smallest response count whose upper tail "
-                    "probability at null_rate is at most alpha.",
-                    lean=in_lean("analysis", ONE_SAMPLE),
-                ),
-                _constructor(
-                    "binomial_two_sided_test",
-                    (("model", OneArmModelIR), ("null_rate", "number"), ("alpha", "level")),
-                    "OneSampleTwoSidedAnalysis",
-                    _binomial_two_sided_test,
-                    documentation="Two-sided exact binomial test of a response rate equal "
-                    "to null_rate. Rejects a count when the probability at null_rate of the "
-                    "counts no more likely than it is at most alpha. Lean proves the Type I "
-                    "bound for every sample size, null rate and level.",
-                    lean=in_lean("analysis", "Methods/BinomialTwoSided"),
-                ),
-                _constructor(
-                    "binomial_score_test",
-                    (
-                        ("model", OneArmModelIR),
-                        ("null_rate", "number"),
-                        ("squared_cutoff", "number"),
-                        ("alpha", "level"),
-                    ),
-                    "OneSampleScoreAnalysis",
-                    _binomial_score_test,
-                    documentation="Two-sided one-sample score rule for a binomial response "
-                    "rate equal to null_rate. Lean checks the exact rejection probability "
-                    "at that rate against the requested finite-sample ceiling.",
-                    lean=in_lean("analysis", "Modules/OneSampleScore"),
-                ),
-                _constructor(
-                    "binomial_wald_test",
-                    (
-                        ("model", OneArmModelIR),
-                        ("null_rate", "number"),
-                        ("squared_cutoff", "number"),
-                        ("alpha", "level"),
-                    ),
-                    "OneSampleWaldAnalysis",
-                    _binomial_wald_test,
-                    documentation="Two-sided one-sample Wald rule for a binomial response "
-                    "rate equal to null_rate. The variance uses the observed proportion. "
-                    "Lean checks the exact rejection probability at the null rate.",
-                    lean=in_lean("analysis", "Modules/OneSampleScore"),
-                ),
+                PROVED,
                 TYPE_I,
                 _constructor(
                     "confidence_interval",

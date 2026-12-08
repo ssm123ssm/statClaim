@@ -4,7 +4,6 @@ Only explicitly listed fields are exposed. Optional receivers propagate absence;
 their fields remain optional, so they cannot be mistaken for checked evidence.
 """
 
-from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim import plan_kinds
@@ -15,7 +14,6 @@ from statclaim.language import (
     AssociationNullIR,
     AssociationResultIR,
     AssociationTableIR,
-    AsymptoticMcNemarAnalysisIR,
     CalculationResultIR,
     CandidatesIR,
     CandidateSpaceIR,
@@ -37,7 +35,6 @@ from statclaim.language import (
     ExponentialSurvivalIR,
     ExposurePrevalenceIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
     FieldIR,
     GroupCandidatesIR,
@@ -46,7 +43,6 @@ from statclaim.language import (
     IncidenceRatesIR,
     IntervalCandidatesIR,
     IntervalIR,
-    LikelihoodRatioAnalysisIR,
     LocatedValue,
     LookCandidatesIR,
     MatchedAnalysisIR,
@@ -65,15 +61,11 @@ from statclaim.language import (
     OneArmModelIR,
     OneSampleAnalysisIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
-    OneSampleTwoSidedAnalysisIR,
-    OneSampleWaldAnalysisIR,
     OutcomeIR,
     OutcomeMeansIR,
     OutcomeModelIR,
     OutcomeNullIR,
     OutcomePrevalenceIR,
-    PearsonAnalysisIR,
     PersonTimeStudyIR,
     PlanIR,
     PlannableIR,
@@ -83,7 +75,6 @@ from statclaim.language import (
     PrecisionTargetIR,
     PriorIR,
     ProportionIR,
-    RandomisationAnalysisIR,
     RateAnalysisIR,
     RateIR,
     RateRatioIR,
@@ -92,7 +83,6 @@ from statclaim.language import (
     ReestimationIR,
     RisksIR,
     RuleIR,
-    ScoreAnalysisIR,
     SequentialIR,
     SharpNullIR,
     SingleProportionIR,
@@ -109,10 +99,10 @@ from statclaim.language import (
     TwoStageObservationIR,
     ValueType,
     VerificationResultIR,
-    WaldAnalysisIR,
     fail,
     planned_analysis,
 )
+from statclaim.language.core import FieldSpec
 from statclaim.language_syntax import Diagnostic, Span
 from statclaim.language_values import (
     ApproximatePowerDetails,
@@ -141,15 +131,7 @@ from statclaim.language_values import (
     VerificationResult,
 )
 from statclaim.methods.core import Guarantee
-
-
-@dataclass(frozen=True)
-class FieldSpec:
-    kind: str | type
-    optional: bool = False
-    attribute: str | None = None
-    description: str = ""
-
+from statclaim.proved import code, methods, typed
 
 BETTER = FieldSpec(str, optional=True, description="higher or lower, when declared.")
 # A two-arm model's pieces, and the fields of the one-call constructors.
@@ -212,12 +194,6 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
         "statement": FieldSpec(str),
     },
     PersonTimeStudyIR: dict(STUDY_FIELDS),
-    RateAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
-        "guarantee": FieldSpec(Guarantee, description="The error-rate statement Lean proves."),
-    },
     ObservedEventsIR: {
         "model": FieldSpec(PersonTimeStudyIR),
         "exposed_events": FieldSpec(int),
@@ -247,12 +223,6 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
     MatchedStudyIR: {
         "pairs": FieldSpec(int, description="Pairs of one case and one control."),
         **STUDY_FIELDS,
-    },
-    MatchedAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
-        "guarantee": FieldSpec(Guarantee, description="The error-rate statement Lean proves."),
     },
     MatchedPairsIR: {
         "model": FieldSpec(MatchedStudyIR),
@@ -311,12 +281,6 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
         "upper": FieldSpec(Fraction, optional=True, description="Absent when unbounded."),
         "method": FieldSpec(str),
     },
-    AssociationAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
-        "guarantee": FieldSpec(Guarantee, description="The error-rate statement Lean proves."),
-    },
     OutcomeIR: {
         "kind": FieldSpec(str, description="binary, continuous, survival, ..."),
         "better": BETTER,
@@ -342,51 +306,11 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
         "predicate": FieldSpec(str),
         "statement": FieldSpec(str),
     },
-    RandomisationAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(SharpNullIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
-        "draws": FieldSpec(int, optional=True, description="Random draws, if Monte Carlo."),
-        "guarantee": FieldSpec(Guarantee, description="The error-rate statement Lean proves."),
-    },
     HypothesisIR: {
         "model": FieldSpec(ModelIR),
         "predicate": FieldSpec(str),
         "value": FieldSpec(Fraction),
         "statement": FieldSpec(str),
-    },
-    **{
-        kind: {
-            "design": FieldSpec(PlanIR, attribute="plan"),
-            "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
-            "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-            "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
-        }
-        for kind in (WaldAnalysisIR, ScoreAnalysisIR, FarringtonManningAnalysisIR)
-    },
-    LikelihoodRatioAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-        "ratio_cutoff": FieldSpec(Fraction, description="Critical ratio of fitted likelihoods."),
-    },
-    PearsonAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-        "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
-        "correction": FieldSpec(str, description="Continuity correction, none or yates."),
-    },
-    AsymptoticMcNemarAnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-        "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
-    },
-    AnalysisIR: {
-        "design": FieldSpec(PlanIR, attribute="plan"),
-        "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
-        "alpha": FieldSpec(Fraction, description="Exact declared significance level."),
     },
     ComposedFamilyIR: {"analyses": FieldSpec("list"), "alpha": FieldSpec(Fraction)},
     SequentialIR: {
@@ -758,25 +682,6 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
     },
     SizingIR: {"candidates": FieldSpec(CandidateSpaceIR), "target": FieldSpec(TargetIR)},
     OneArmModelIR: {"n": FieldSpec(int)},
-    **{
-        kind: {
-            "model": FieldSpec(OneArmModelIR),
-            "null_rate": FieldSpec(Fraction),
-            "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-            "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
-        }
-        for kind in (OneSampleScoreAnalysisIR, OneSampleWaldAnalysisIR)
-    },
-    OneSampleTwoSidedAnalysisIR: {
-        "model": FieldSpec(OneArmModelIR),
-        "null_rate": FieldSpec(Fraction),
-        "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
-    },
-    OneSampleAnalysisIR: {
-        "model": FieldSpec(OneArmModelIR),
-        "null_rate": FieldSpec(Fraction),
-        "alpha": FieldSpec(Fraction),
-    },
     OneSampleObservationIR: {
         "analysis": FieldSpec(OneSampleAnalysisIR),
         "responses": FieldSpec(int),
@@ -860,11 +765,6 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
     TwoStageModelIR: {"n_stage1": FieldSpec(int), "n_stage2": FieldSpec(int)},
     PriorIR: {"a": FieldSpec(int), "b": FieldSpec(int)},
     RuleIR: {"kind": FieldSpec(str)},
-    TwoStageAnalysisIR: {
-        "design": FieldSpec(TwoStageModelIR),
-        "rule": FieldSpec(RuleIR),
-        "null_rate": FieldSpec(Fraction),
-    },
     PlanningDetails: {
         "n_control": FieldSpec(int, optional=True),
         "n_treatment": FieldSpec(int, optional=True),
@@ -1143,6 +1043,8 @@ CALCULATION_FIELDS = {
     "calculation": FieldSpec(CalculationDetails, optional=True),
     "decision": FieldSpec(str, optional=True),
 }
+# Each proved method lists its fields in its file.
+SCHEMAS.update({typed(method): code(method).FIELDS for method in methods()})
 SCHEMAS.update(dict.fromkeys((VerificationResultIR, VerificationResult), VERIFICATION_FIELDS))
 SCHEMAS.update(dict.fromkeys((CalculationResultIR, CalculationResult), CALCULATION_FIELDS))
 

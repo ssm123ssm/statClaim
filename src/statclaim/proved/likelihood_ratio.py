@@ -1,8 +1,16 @@
 """The binomial likelihood-ratio test of equal proportions."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import likelihood_ratio_weights, table_certificate, table_witness
+from statclaim.language.analyses import TYPE_I, _observational_refused
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor, fail
+from statclaim.language.coverage import in_lean
+from statclaim.language.designs import BINOMIAL_ASSUMPTIONS, check_design
+from statclaim.language.ir import HypothesisIR, LevelTestIR, PlanIR
+from statclaim.language_contracts import HypothesisContract
+from statclaim.language_syntax import Span
 from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule, level
 from statclaim.report import certified, planning_report, unmet
 
@@ -48,6 +56,72 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+LIKELIHOOD_RATIO_CONTRACT = HypothesisContract(
+    ("equal_proportions",),
+    "p_treatment = p_control (equal arm success probabilities)",
+    "The binomial likelihood-ratio test uses independent fixed arms and a rational "
+    "likelihood-ratio cutoff greater than one.",
+)
+
+
+@dataclass(frozen=True)
+class LikelihoodRatioAnalysisIR(LevelTestIR):
+    plan: PlanIR
+    hypothesis: HypothesisIR
+    alpha: Fraction
+    ratio_cutoff: Fraction
+
+    test = "likelihood_ratio_test"
+    contract = LIKELIHOOD_RATIO_CONTRACT
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(HypothesisIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "ratio_cutoff": FieldSpec(Fraction, description="Critical ratio of fitted likelihoods."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> LikelihoodRatioAnalysisIR:
+    design, null, cutoff = (arguments[key] for key in ("design", "null", "ratio_cutoff"))
+    _observational_refused(design, "likelihood_ratio_test")
+    check_design(design.value.model, BINOMIAL_ASSUMPTIONS, "likelihood_ratio_test", design.span)
+    if cutoff.value <= 1:
+        fail("domain", "ratio_cutoff must be greater than one.", cutoff.span)
+    return LikelihoodRatioAnalysisIR(
+        design.value, null.value, arguments["alpha"].value, cutoff.value
+    )
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.likelihood_ratio": (
+        _constructor(
+            "likelihood_ratio_test",
+            (
+                ("design", PlanIR),
+                ("null", HypothesisIR),
+                ("ratio_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "LikelihoodRatioAnalysis",
+            build,
+            hypothesis_contract=LikelihoodRatioAnalysisIR.contract,
+            documentation=LikelihoodRatioAnalysisIR.contract.guidance,
+            lean=in_lean(
+                "analysis",
+                "Modules/LikelihoodRatio",
+                "Foundations/BinomialPolynomial",
+                "Foundations/PolynomialBound",
+            ),
+        ),
+        TYPE_I,
+    ),
+}
 
 
 def report(nc: int, nt: int, cutoff: Fraction, alpha: Fraction) -> dict:

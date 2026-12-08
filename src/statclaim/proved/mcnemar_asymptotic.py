@@ -1,10 +1,17 @@
 """McNemar's test without continuity correction, at a squared cutoff."""
 
+from dataclasses import dataclass
 from fractions import Fraction
 
 from statclaim.asymptotic import mcnemar_certificate, mcnemar_witness
+from statclaim.language.analyses import _positive_cutoff, _simple_binary
+from statclaim.language.core import Constructor, FieldSpec, LocatedValue, _constructor
+from statclaim.language.coverage import in_lean
+from statclaim.language.ir import AssociationNullIR, LevelTestIR, PlanIR
+from statclaim.language_syntax import Span
 from statclaim.matched import matched_assumptions
 from statclaim.proved.core import Premise, ProvedMethod, Rule, level
+from statclaim.proved.mcnemar import build as exact_mcnemar
 from statclaim.report import certified, planning_report, unmet
 
 METHOD = ProvedMethod(
@@ -42,6 +49,54 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+@dataclass(frozen=True)
+class AsymptoticMcNemarAnalysisIR(LevelTestIR):
+    plan: PlanIR
+    hypothesis: AssociationNullIR
+    alpha: Fraction
+    squared_cutoff: Fraction
+
+    test = "mcnemar_asymptotic"
+
+
+# Its public fields, in the order of its canonical record.
+FIELDS: dict[str, FieldSpec] = {
+    "design": FieldSpec(PlanIR, attribute="plan"),
+    "null": FieldSpec(AssociationNullIR, attribute="hypothesis"),
+    "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
+    "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
+}
+
+
+def build(arguments: dict[str, LocatedValue], span: Span) -> AsymptoticMcNemarAnalysisIR:
+    matched = exact_mcnemar(arguments, span)
+    _simple_binary(arguments["design"], "mcnemar_asymptotic")
+    cutoff = _positive_cutoff(arguments["squared_cutoff"])
+    return AsymptoticMcNemarAnalysisIR(matched.plan, matched.hypothesis, matched.alpha, cutoff)
+
+
+# Its constructors, by the module that offers them: see statclaim.proved.
+CONSTRUCTORS: dict[str, tuple[Constructor, ...]] = {
+    "tests.association": (
+        _constructor(
+            "mcnemar_asymptotic",
+            (
+                ("design", PlanIR),
+                ("null", AssociationNullIR),
+                ("squared_cutoff", "number"),
+                ("alpha", "level"),
+            ),
+            "AsymptoticMcNemarAnalysis",
+            build,
+            documentation="McNemar's two-sided chi-square test without continuity "
+            "correction. Its finite-sample Type I error is checked over all "
+            "discordance probabilities in the fixed matched-pairs design.",
+            lean=in_lean("analysis", "Modules/McNemarAsymptotic"),
+        ),
+    ),
+}
 
 
 def report(n: int, cutoff: Fraction, alpha: Fraction) -> dict:

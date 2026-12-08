@@ -56,6 +56,23 @@ class Module:
     constructors: tuple[Constructor, ...]
 
 
+@dataclass(frozen=True)
+class FieldSpec:
+    """A public field of a typed value: its kind, and the attribute that holds it when its
+    name differs."""
+
+    kind: str | type
+    optional: bool = False
+    attribute: str | None = None
+    description: str = ""
+
+
+# Where the proved methods' constructors go in a module the registry declares, and where
+# the modules only they declare go among its modules: see statclaim.proved.
+PROVED = Constructor("", (), "", lambda arguments, span: None)
+PROVED_MODULES = Module("", ())
+
+
 def fail(code: str, message: str, span: Span) -> NoReturn:
     refuse(Diagnostic(code, message, span))
     # Reached only while this check is deferred (`language_syntax.DEFERRED`): the caller
