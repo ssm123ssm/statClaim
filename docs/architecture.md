@@ -70,6 +70,9 @@ from `src/statclaim/language/registry.py`, not arbitrary Python or `.stat` files
   states one example of each kind of claim and test independently. The rejection
   table asks Lean about programs Python rejects or leaves unresolved. All run with
   `make lean-check`.
+- `blueprint/` and `docbuild/`: the Lean library's blueprint (statements in words, each
+  linked to its declaration; `scripts/check_blueprint.py` checks the links) and its
+  doc-gen4 API reference. `make docs` builds both, and the site serves them at `/docs/`.
 - `lsp.py`, `extensions/vscode/`: editor protocol and UI.
 - `studio/`: the block editor. `api.py` answers its requests on the same compiler,
   runner and language-server features; `server.py` serves it on this machine, and

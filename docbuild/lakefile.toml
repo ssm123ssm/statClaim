@@ -1,0 +1,17 @@
+# Builds the API reference of the Lean library with doc-gen4: `make docs`.
+# A nested project, so the library itself never depends on doc-gen4. It shares the
+# library's packages, so its manifest must pin them as the library's does:
+# `scripts/build_docs.py --check-pins`, which make lean-check runs.
+name = "docbuild"
+reservoir = false
+version = "0.1.0"
+packagesDir = "../.lake/packages"
+
+[[require]]
+name = "statclaim"
+path = "../"
+
+[[require]]
+scope = "leanprover"
+name = "doc-gen4"
+rev = "v4.35.0"

@@ -1,0 +1,268 @@
+% The blueprint of StatClaim's Lean library: what each layer states and proves, linked to
+% its declarations. Every node is proved; the dependency graph shows how the guarantee of a
+% certificate rests on the general mathematics.
+
+\chapter{Introduction}
+
+A StatClaim certificate proves claims about a study's design: that a test's Type I error is
+at most its level, that a family of tests controls the familywise error, that a result was
+computed correctly from the observed counts. The Lean library has four layers. The
+foundations hold general probability with no statistics vocabulary. The modules prove the
+guarantee of each method. The methods say how each test is written as data and what a
+certificate checks about it. The semantics gives every claim of a program its meaning and
+proves that the kernel's checks establish it.
+
+\chapter{Foundations}
+
+\begin{definition}[Binomial probability at a rational rate]
+  \label{def:count-numerator}
+  \lean{StatClaim.countNumerator}
+  \leanok
+  For a rate $a/d$ and a decidable set $E$ of counts, the integer
+  $\sum_{k \le n,\, k \in E} \binom{n}{k} a^k (d-a)^{n-k}$.
+\end{definition}
+
+\begin{lemma}[Exact binomial probabilities]
+  \label{lem:binomial-rat-point}
+  \lean{StatClaim.binomial_real_ratPoint}
+  \leanok
+  \uses{def:count-numerator}
+  At the rate $a/d$, the binomial probability of $E$ is its numerator divided by $d^n$, so a
+  kernel computation decides any bound on it.
+\end{lemma}
+\begin{proof}
+  \leanok
+  Expand the probability as an expectation and evaluate the mass at each count.
+\end{proof}
+
+\begin{definition}[Probability-ordered p-value]
+  \label{def:probability-ordered-p-value}
+  \lean{StatClaim.probabilityOrderedPValue}
+  \leanok
+  On a finite support with masses $m$, the p-value of an outcome $x$ is the total mass of
+  the outcomes no more likely than $x$.
+\end{definition}
+
+\begin{theorem}[Probability-ordered tests have level $\alpha$]
+  \label{thm:probability-ordered}
+  \lean{StatClaim.probabilityOrdered_rejection_mass_le}
+  \leanok
+  \uses{def:probability-ordered-p-value}
+  For nonnegative masses and $\alpha \ge 0$, the outcomes whose p-value is at most $\alpha$
+  have total mass at most $\alpha$, ties included.
+\end{theorem}
+\begin{proof}
+  \leanok
+  The rejected outcomes are the least likely ones; the p-value of the most likely of them
+  is their total mass.
+\end{proof}
+
+\begin{theorem}[The hypergeometric law is a distribution]
+  \label{thm:hypergeometric}
+  \lean{StatClaim.hypergeometricMass_sum_one}
+  \leanok
+  The hypergeometric masses of a $2 \times 2$ table with fixed margins sum to one.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Vandermonde's identity.
+\end{proof}
+
+\begin{theorem}[Conditioning two binomial arms on their total]
+  \label{thm:conditional}
+  \lean{StatClaim.independentBinomialMass_conditional}
+  \leanok
+  Under equal proportions, two independent binomial counts given their total follow the
+  hypergeometric law, whatever the common proportion.
+\end{theorem}
+\begin{proof}
+  \leanok
+  The common proportion cancels from the ratio of masses.
+\end{proof}
+
+\begin{theorem}[Polynomial bounds checked on a grid]
+  \label{thm:polynomial-bound}
+  \lean{StatClaim.PolynomialBound.le_of_check}
+  \leanok
+  Let $f(p) = \sum_d c_d\, p^d (1-p)^{n-d}$ with nonnegative coefficients. If, on every
+  cell $[\ell, h]$ of a grid covering $[0, 1]$, the sum with $p^d$ replaced by $h^d$ and
+  $(1-p)^{n-d}$ by $(1-\ell)^{n-d}$ is at most a bound, then $f$ is at most the bound on
+  $[0, 1]$.
+\end{theorem}
+\begin{proof}
+  \leanok
+  On a cell each term is increasing in the upper end and the complement of the lower end,
+  so the checked sum dominates $f$ there; every $p$ lies in some cell.
+\end{proof}
+
+\chapter{Methods}
+
+\begin{theorem}[Fisher's exact test]
+  \label{thm:fisher}
+  \lean{StatClaim.fisher_typeI_error_le_alpha}
+  \leanok
+  \uses{thm:probability-ordered, thm:hypergeometric, thm:conditional}
+  On two fixed binomial arms under equal proportions, the two-sided Fisher test rejects with
+  probability at most $\alpha$, for every common proportion.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Condition on the total: given it, the test is probability-ordered for the hypergeometric
+  law, so its conditional rejection probability is at most $\alpha$.
+\end{proof}
+
+\begin{theorem}[Wald and score tests by a grid check]
+  \label{thm:wald}
+  \lean{StatClaim.Modules.Wald.typeI_of_check}
+  \leanok
+  \uses{thm:polynomial-bound}
+  With equal arms, the rejection probability of the two-arm Wald or score rule under
+  equal proportions is a polynomial in the common proportion, so a checked grid bounds
+  its Type I error over the whole null.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Write the rejection probability as a sum over the rejected tables, and bound it cell by
+  cell.
+\end{proof}
+
+\begin{theorem}[A counterexample to a Wald or score ceiling]
+  \label{thm:wald-counterexample}
+  \lean{StatClaim.Modules.Wald.exact_at_of_check}
+  \leanok
+  \uses{lem:binomial-rat-point}
+  At a checked rate, the exact rejection probability under equal proportions exceeds the
+  claimed level.
+\end{theorem}
+\begin{proof}
+  \leanok
+  The rejection probability at a rational rate is an exact fraction.
+\end{proof}
+
+\begin{theorem}[Randomisation tests]
+  \label{thm:randomisation}
+  \lean{StatClaim.Modules.Randomisation.typeI_of_level}
+  \leanok
+  Under the sharp null and a uniform assignment, the randomisation test with any
+  statistic fixed in advance rejects with probability at most $\alpha$.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Under the sharp null the statistic's values do not depend on the assignment, so the
+  observed one is uniform among them.
+\end{proof}
+
+\begin{theorem}[Bonferroni]
+  \label{thm:bonferroni}
+  \lean{StatClaim.Modules.Bonferroni.strong_control}
+  \leanok
+  A family whose members have levels summing to at most $\alpha$ controls the familywise error at
+  $\alpha$ under every configuration of true nulls.
+\end{theorem}
+\begin{proof}
+  \leanok
+  The union bound.
+\end{proof}
+
+\chapter{How a method enters the semantics}
+
+\begin{definition}[Method]
+  \label{def:method}
+  \lean{StatClaim.Semantics.Method}
+  \leanok
+  A method gives its tests' data, their canonical form and the proof that the form
+  determines the data, its contract, its Type I statement with a kernel check that
+  establishes it, and optional result, planning and refutation checks.
+\end{definition}
+
+\begin{definition}[The registry of methods]
+  \label{def:registry}
+  \lean{StatClaim.Semantics.MethodId}
+  \leanok
+  \uses{def:method}
+  The generated list of methods. A key names at most one method, so a test's form
+  determines its method.
+\end{definition}
+
+\begin{definition}[Equal proportions by a decidable rule]
+  \label{def:equal-proportions-rule}
+  \lean{StatClaim.Semantics.EqualProportionsRule}
+  \leanok
+  \uses{thm:polynomial-bound}
+  A two-arm test that rejects by a decidable rule on the counts. It gets a uniform check of
+  its Type I error over the null, and a refutation at a rate.
+\end{definition}
+
+\begin{definition}[A fixed rate by a decidable rule]
+  \label{def:fixed-rate-rule}
+  \lean{StatClaim.Semantics.FixedRateRule}
+  \leanok
+  \uses{lem:binomial-rat-point}
+  A one-sample test of one rate that rejects by a decidable rule on the count. Its Type I
+  error is its exact size at the rate, which a kernel check computes.
+\end{definition}
+
+\begin{theorem}[Refuting by a size above the level]
+  \label{thm:fixed-rate-refute}
+  \lean{StatClaim.Semantics.FixedRateRule.refute_sound}
+  \leanok
+  \uses{def:fixed-rate-rule}
+  An exact size above the level refutes the Type I claim.
+\end{theorem}
+\begin{proof}
+  \leanok
+  The size is the rejection probability at the null rate.
+\end{proof}
+
+\begin{theorem}[The two-sided exact binomial test]
+  \label{thm:binomial-two-sided}
+  \lean{StatClaim.Methods.BinomialTwoSided.risk_le}
+  \leanok
+  \uses{def:fixed-rate-rule, thm:probability-ordered, lem:binomial-rat-point}
+  The test that rejects a count when the null probability of the counts no more likely than
+  it is at most $\alpha$ has size at most $\alpha$ at every sample size, rate and level.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Its p-value is probability-ordered for the binomial masses at the null rate.
+\end{proof}
+
+\chapter{The semantics}
+
+\begin{theorem}[Soundness]
+  \label{thm:sound}
+  \lean{StatClaim.Semantics.Program.sound}
+  \leanok
+  \uses{def:registry, thm:fisher, thm:wald, thm:randomisation, thm:bonferroni}
+  If a program's contracts hold and its hints pass their checks, each of its claims holds.
+\end{theorem}
+\begin{proof}
+  \leanok
+  By cases on the claim; each method's check is sound, and a combination's bound follows
+  from its members'.
+\end{proof}
+
+\begin{theorem}[Refutation]
+  \label{thm:refuted-by}
+  \lean{StatClaim.Semantics.Program.refuted_by}
+  \leanok
+  \uses{def:registry, thm:fixed-rate-refute, thm:wald-counterexample}
+  A witness that passes its method's check refutes the program's Type I claim.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Each method's refutation is sound.
+\end{proof}
+
+\begin{theorem}[The printed form determines the program]
+  \label{thm:form-injective}
+  \lean{StatClaim.Semantics.Program.form_injective}
+  \leanok
+  \uses{def:registry}
+  Two programs in canonical form with the same printed form are equal, so a certificate
+  binds the program it was issued for.
+\end{theorem}
+\begin{proof}
+  \leanok
+  Equal forms give equal keys, hence the same method, whose form determines its data.
+\end{proof}

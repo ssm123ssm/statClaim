@@ -116,13 +116,58 @@ jobs:
           cache-dependency-path: studio/package-lock.json
       - run: uv sync --locked
       - run: make site-check
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-artifact@v4
         with:
+          name: studio-site
           path: dist/studio-site
-  # Publish the web studio from main, only once every check has passed.
+  # The Lean library's documentation, which the site serves at /docs/: the API reference
+  # (doc-gen4) and the blueprint. Built on main only; lean-check already checks that the
+  # blueprint's declarations exist. The second cache keeps doc-gen4's pages for Mathlib,
+  # so a run rebuilds only the pages that changed.
+  docs:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: sudo apt-get update && sudo apt-get install -y graphviz libgraphviz-dev
+      - name: Install elan
+        run: curl -sSf https://raw.githubusercontent.com/leanprover/elan/v4.2.3/elan-init.sh | sh -s -- -y --default-toolchain none
+      - run: echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan/toolchains
+            .lake
+          key: lean-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json') }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            docbuild/.lake
+            .lake/packages/doc-gen4
+            .lake/packages/leansqlite
+            .lake/packages/UnicodeBasic
+            .lake/packages/BibtexQuery
+            .lake/packages/MD4Lean
+          key: docs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'docbuild/lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: docs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'docbuild/lake-manifest.json') }}-
+      - run: make setup
+      - run: make docs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: docs
+          path: dist/docs
+  # Publish the web studio, with the Lean documentation at /docs/, from main, only once
+  # every check has passed. The paper links to the studio, so a failed documentation build
+  # holds back only /docs/, never the studio.
   pages:
-    needs: [python, wheel, replicate, lean-editor, container, site]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [python, wheel, replicate, lean-editor, container, site, docs]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.python.result == 'success' && needs.wheel.result == 'success' &&
+      needs.replicate.result == 'success' && needs.lean-editor.result == 'success' &&
+      needs.container.result == 'success' && needs.site.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -135,6 +180,18 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-site
+          path: dist/studio-site
+      - if: needs.docs.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: docs
+          path: dist/studio-site/docs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/studio-site
       - id: deployment
         uses: actions/deploy-pages@v5
   container:

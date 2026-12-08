@@ -1,6 +1,6 @@
 # Mathlib-inspired architecture
 
-Status: in progress. Steps 2–6 done.
+Status: done.
 
 ## Aim
 
@@ -96,4 +96,10 @@ size (`FixedRateRule`).
    constructor, canonical form, printer, fields, runner, report, contract derivation and
    its checker, catalogue entry and studio label). Driving those from one entry too is
    the natural next step, beyond this migration.
-7. Documentation.
+7. Documentation (done): `make docs` builds the API reference with doc-gen4 (the nested
+   project `docbuild/`) and the blueprint with leanblueprint (`blueprint/src/`), and the
+   site serves both at `/docs/`, beside the studio at the root. `make lean-check` checks
+   that every declaration the blueprint cites exists, and that `docbuild/` pins the
+   library's packages at the same revisions. CI builds the documentation on main; a failed
+   build holds back only `/docs/`, never the studio. `docs/adding-modules.md` is the
+   contributor guide.

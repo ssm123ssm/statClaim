@@ -329,6 +329,7 @@ will follow.
 
 - [Language reference](docs/catalogue.md): grammar, types, constructors, statuses, limits and diagnostic codes.
 - [Architecture](docs/architecture.md): source, compiler, Python execution and Lean.
+- [Lean library](https://ssm123ssm.github.io/statClaim/docs/): its blueprint and API reference.
 - [Studio](studio/README.md): the block editor, run locally, in Codespaces or on the web.
 - [Contributing](CONTRIBUTING.md) and [adding a module](docs/adding-modules.md).
 - [Roadmap](ROADMAP.md): priorities and release criteria.

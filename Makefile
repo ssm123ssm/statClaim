@@ -41,6 +41,17 @@ site-check:
 	uv run --locked python scripts/build_studio_site.py --reference dist/studio-reference.json
 	node studio/tests/site.check.mjs dist/studio-site dist/studio-reference.json
 
+# The Lean library's documentation, which the site serves at /docs/: the API reference
+# (doc-gen4, in the nested project docbuild/) and the blueprint (leanblueprint, which needs
+# graphviz). Gathered into dist/docs.
+LEANBLUEPRINT = leanblueprint==0.0.20
+.PHONY: docs
+docs:
+	uv run --locked python scripts/build_docs.py --check-pins
+	cd docbuild && MATHLIB_NO_CACHE_ON_UPDATE=1 lake build StatClaim:docs
+	uvx --from $(LEANBLUEPRINT) leanblueprint web
+	uv run --locked python scripts/build_docs.py
+
 # The studio's page tests; its server tests run with the other Python tests.
 .PHONY: studio-check
 studio-check:
@@ -57,6 +68,8 @@ lean-check:
 	uv run --locked python scripts/check_lean_sources.py
 	uv run --locked python scripts/check_lean_layers.py
 	uv run --locked python scripts/update_lean_methods.py --check
+	uv run --locked python scripts/check_blueprint.py
+	uv run --locked python scripts/build_docs.py --check-pins
 	lake env lean scripts/audit_axioms.lean
 	lake env lean tests/lean/FisherExamples.lean
 	lake env lean tests/lean/CoreObjects.lean
