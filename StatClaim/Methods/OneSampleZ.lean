@@ -40,11 +40,9 @@ def form (key : String) (d : Data) : Form :=
     ("null_rate", some (.prob d.nullRate)), ("squared_cutoff", some (.rat d.cutoff)),
     ("test", some (.str key))]
 
-theorem form_injective (key : String) (a b : Data) (_ : true = true) (_ : true = true)
-    (h : form key a = form key b) :
-    false = false ∧ (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
-      (none = (none : Option (List ℕ)) → a = b) := by
-  refine ⟨rfl, rfl, fun _ => ?_⟩
+/-- The form determines the data. -/
+theorem form_injective (key : String) : Function.Injective (form key) := by
+  intro a b h
   unfold form at h
   same_object h as e
   simp at e
@@ -67,7 +65,7 @@ def method (key binding : String) (estimated : Bool) : Method :=
     form := form key
     binding := binding
     form_key := fun _ => by simp [form, Form.text]
-    form_injective := form_injective key
+    form_injective := Method.form_injective_of _ (form_injective key)
     check := fun d => decide (0 < d.n ∧ d.n ≤ 1000 ∧ 0 < d.cutoff) && d.nullRate.interior
     level := level
     fixed := fun _ => true

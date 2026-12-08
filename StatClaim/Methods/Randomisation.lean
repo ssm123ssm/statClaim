@@ -28,10 +28,9 @@ def form (r : Data) : Form :=
       ("predicate", some (.str "no_effect"))])),
     ("test", some (.str "randomisation"))]
 
-theorem form_injective (a b : Data) (_ : true = true) (_ : true = true) (h : form a = form b) :
-    true = true ∧ (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
-      (none = (none : Option (List ℕ)) → a = b) := by
-  refine ⟨rfl, rfl, fun _ => ?_⟩
+/-- The form determines the data. -/
+theorem form_injective : Function.Injective form := by
+  intro a b h
   unfold form at h
   same_object h as e
   simp [Form.object] at e
@@ -45,7 +44,7 @@ def method : Method where
   form := form
   binding := "RandomisationAnalysisIR"
   form_key := fun _ => by simp [form, Form.text]
-  form_injective := form_injective
+  form_injective := Method.form_injective_of _ form_injective
   check := Randomised.check
   level := Randomised.alpha
   fixed := fun r => r.design.stopping == .fixed

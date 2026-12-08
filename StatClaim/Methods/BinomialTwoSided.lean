@@ -92,10 +92,9 @@ def form (d : Data) : Form :=
   .object [("alpha", some (.prob d.alpha)), ("model", some (oneArmForm d.n)),
     ("null_rate", some (.prob d.nullRate)), ("test", some (.str "binomial_two_sided_test"))]
 
-theorem form_injective (a b : Data) (_ : true = true) (_ : true = true) (h : form a = form b) :
-    false = false ∧ (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
-      (none = (none : Option (List ℕ)) → a = b) := by
-  refine ⟨rfl, rfl, fun _ => ?_⟩
+/-- The form determines the data. -/
+theorem form_injective : Function.Injective form := by
+  intro a b h
   unfold form at h
   same_object h as e
   simp at e
@@ -116,7 +115,7 @@ def method : Method where
   form := form
   binding := "OneSampleTwoSidedAnalysisIR"
   form_key := fun _ => by simp [form, Form.text]
-  form_injective := form_injective
+  form_injective := Method.form_injective_of _ form_injective
   check := fun d => decide (0 < d.n ∧ d.n ≤ 1000) && d.nullRate.interior && d.alpha.interior
   level := level
   fixed := fun _ => true

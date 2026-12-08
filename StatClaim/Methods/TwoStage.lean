@@ -29,10 +29,9 @@ def form (d : Data) : Form :=
   .object [("design", some d.stages.form), ("null_rate", some (.prob d.nullRate)),
     ("rule", some d.rule.form), ("test", some (.str "two_stage"))]
 
-theorem form_injective (a b : Data) (_ : true = true) (_ : true = true) (h : form a = form b) :
-    false = false ∧ (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
-      (none = (none : Option (List ℕ)) → a = b) := by
-  refine ⟨rfl, rfl, fun _ => ?_⟩
+/-- The form determines the data. -/
+theorem form_injective : Function.Injective form := by
+  intro a b h
   unfold form at h
   same_object h as e
   simp at e
@@ -45,7 +44,7 @@ def method : Method where
   form := form
   binding := "TwoStageAnalysisIR"
   form_key := fun _ => by simp [form, Form.text]
-  form_injective := form_injective
+  form_injective := Method.form_injective_of _ form_injective
   check := fun d =>
     let s := d.stages
     decide (0 < s.first ∧ s.first ≤ 200 ∧ 0 < s.second ∧ s.second ≤ 200) &&

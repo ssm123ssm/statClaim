@@ -26,7 +26,8 @@ and the build checks that the new entry is told apart from the others.
    calculations, filesystem writes or evidence generation while editing.
 4. For a test whose claims Lean proves, add a method: one file under
    `StatClaim/Methods/` defining a `Method` (`StatClaim/Spec/Method.lean`), which gives
-   its data, canonical form and the proof that the form determines the data, its
+   its data, canonical form and the proof that the form determines the data (for most
+   methods `Function.Injective form`, given through `Method.form_injective_of`), its
    contract, and its Type I statement with a kernel check. A method whose tests can be
    members of a combination also gives a `Member`: their law and rejection event. A
    test of equal proportions on two binomial arms that rejects by a decidable rule gets

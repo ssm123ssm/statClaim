@@ -123,6 +123,16 @@ structure Method where
   refute_sound : ∀ d w, fixed d = true → refute d w = true → ¬ typeI.Statement d := by
     intro _ _ _ h; cases h
 
+/-- The `form_injective` field of a method whose tests print no thresholds and whose hints
+are all canonical: its form is injective. -/
+theorem Method.form_injective_of {Data : Type} {form : Data → Form} (assumable : Data → Bool)
+    (injective : Function.Injective form) (a b : Data) (_ : true = true) (_ : true = true)
+    (h : form a = form b) :
+    assumable a = assumable b ∧
+      (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
+      (none = (none : Option (List ℕ)) → a = b) :=
+  ⟨congrArg assumable (injective h), rfl, fun _ => injective h⟩
+
 /-- A method's test as a member of a combination: the model it reads, and the null and
 rejection event it reads there. Under its null, a test whose Type I claim holds rejects
 with probability at most its level. -/

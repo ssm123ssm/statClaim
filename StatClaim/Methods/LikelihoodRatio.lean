@@ -39,10 +39,9 @@ def form (d : Data) : Form :=
     ("null", some d.null.form), ("ratio_cutoff", some (.rat d.cutoff)),
     ("test", some (.str "likelihood_ratio_test"))]
 
-theorem form_injective (a b : Data) (_ : true = true) (_ : true = true) (h : form a = form b) :
-    true = true ∧ (none : Option (List ℕ)).isSome = (none : Option (List ℕ)).isSome ∧
-      (none = (none : Option (List ℕ)) → a = b) := by
-  refine ⟨rfl, rfl, fun _ => ?_⟩
+/-- The form determines the data. -/
+theorem form_injective : Function.Injective form := by
+  intro a b h
   unfold form at h
   same_object h as e
   simp at e
@@ -55,7 +54,7 @@ def method : Method where
   form := form
   binding := "LikelihoodRatioAnalysisIR"
   form_key := fun _ => by simp [form, Form.text]
-  form_injective := form_injective
+  form_injective := Method.form_injective_of _ form_injective
   check := fun d =>
     d.null.fits d.design && decide (d.design.model.outcome = .binary) &&
     decide (d.null.key = .equal_proportions) && d.design.model.features.isEmpty &&
