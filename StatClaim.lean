@@ -51,6 +51,7 @@ public import StatClaim.Spec.Form
 public import StatClaim.Spec.FormLemmas
 public import StatClaim.Spec.Method
 public import StatClaim.Methods.BinomialExactOneSided
+public import StatClaim.Methods.BinomialTwoSided
 public import StatClaim.Methods.EqualProportions
 public import StatClaim.Methods.Exact
 public import StatClaim.Methods.FarringtonManning

@@ -33,6 +33,7 @@ from statclaim.language import (
     ObservationIR,
     OneSampleObservationIR,
     OneSampleScoreAnalysisIR,
+    OneSampleTwoSidedAnalysisIR,
     PearsonAnalysisIR,
     ProportionIR,
     ProportionZAnalysisIR,
@@ -76,6 +77,7 @@ from statclaim.report import (
     matched_report,
     mcnemar_asymptotic_report,
     one_sample_score_report,
+    one_sample_two_sided_report,
     pearson_report,
     planning_report,
     proportion_z_report,
@@ -452,6 +454,8 @@ def _inspect(request: RequestIR) -> dict:
             subject.alpha,
             corrected=subject.correction == "yates",
         )
+    if isinstance(subject, OneSampleTwoSidedAnalysisIR):
+        return one_sample_two_sided_report(subject.model.n, subject.null_rate, subject.alpha)
     if isinstance(subject, OneSampleScoreAnalysisIR):
         return one_sample_score_report(
             subject.model.n,

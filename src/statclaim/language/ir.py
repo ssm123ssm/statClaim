@@ -1386,13 +1386,14 @@ class OneSampleAnalysisIR(PlannableIR):
 
 
 @dataclass(frozen=True)
-class OneSampleScoreAnalysisIR(LevelTestIR):
-    test = "binomial_score_test"
+class OneRateTestIR(LevelTestIR):
+    """A two-sided test of one response rate in a fixed one-arm sample, at a point null."""
+
+    test: ClassVar[str]
 
     model: OneArmModelIR
     null_rate: Fraction
     alpha: Fraction
-    squared_cutoff: Fraction
 
     @property
     def guarantee(self) -> Guarantee:
@@ -1403,6 +1404,21 @@ class OneSampleScoreAnalysisIR(LevelTestIR):
             f"response rate = {self.null_rate}",
             "finite_sample",
         )
+
+
+@dataclass(frozen=True)
+class OneSampleTwoSidedAnalysisIR(OneRateTestIR):
+    """The two-sided exact binomial test: rejects a count when the null probability of the
+    counts no more likely than it is at most alpha."""
+
+    test = "binomial_two_sided_test"
+
+
+@dataclass(frozen=True)
+class OneSampleScoreAnalysisIR(OneRateTestIR):
+    test = "binomial_score_test"
+
+    squared_cutoff: Fraction
 
 
 @dataclass(frozen=True)
@@ -1698,7 +1714,7 @@ class ClaimIR:
             (
                 CitedAnalysisIR,
                 RandomisationAnalysisIR,
-                OneSampleScoreAnalysisIR,
+                OneRateTestIR,
                 AssociationAnalysisIR,
                 MatchedAnalysisIR,
                 RateAnalysisIR,

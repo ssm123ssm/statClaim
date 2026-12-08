@@ -903,6 +903,11 @@ def reading(value, expression):
     if hasattr(value, "hypothesis") and hasattr(value, "alpha"):
         statement, at = value.hypothesis.statement, level(value.alpha)
         return f"{analysis_title(value)} of {statement}, at level {at}"
+    if kind == "OneSampleTwoSidedAnalysisIR":
+        return (
+            f"Two-sided exact binomial test of response rate {value.null_rate}, "
+            f"with claimed Type I error at most {level(value.alpha)}"
+        )
     if kind in ("OneSampleScoreAnalysisIR", "OneSampleWaldAnalysisIR"):
         method = "Wald" if kind == "OneSampleWaldAnalysisIR" else "score"
         return (

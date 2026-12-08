@@ -20,7 +20,7 @@ parser and elaborator are trusted; see [certificates](certificates.md).
 out of date: a change to a trusted file changes its line count here, so it shows in
 review. Run `uv run python scripts/check_trusted_lean.py` after a reviewed change.
 
-Trusted in full: 2422 lines. Definitions trusted, with proofs Lean checks: 10853 lines. Proofs only: 1914 lines.
+Trusted in full: 2446 lines. Definitions trusted, with proofs Lean checks: 10979 lines. Proofs only: 1914 lines.
 
 | File | What is trusted | Lines |
 | --- | --- | ---: |
@@ -41,6 +41,7 @@ Trusted in full: 2422 lines. Definitions trusted, with proofs Lean checks: 10853
 | `StatClaim/Interface/Outcomes.lean` | Definitions trusted; Lean checks the proofs | 82 |
 | `StatClaim/Interface/Premises.lean` | Definitions trusted; Lean checks the proofs | 108 |
 | `StatClaim/Methods/BinomialExactOneSided.lean` | Definitions trusted; Lean checks the proofs | 68 |
+| `StatClaim/Methods/BinomialTwoSided.lean` | Definitions trusted; Lean checks the proofs | 126 |
 | `StatClaim/Methods/EqualProportions.lean` | Definitions trusted; Lean checks the proofs | 122 |
 | `StatClaim/Methods/Exact.lean` | Definitions trusted; Lean checks the proofs | 662 |
 | `StatClaim/Methods/FarringtonManning.lean` | Definitions trusted; Lean checks the proofs | 82 |
@@ -55,7 +56,7 @@ Trusted in full: 2422 lines. Definitions trusted, with proofs Lean checks: 10853
 | `StatClaim/Methods/Plans.lean` | Definitions trusted; Lean checks the proofs | 637 |
 | `StatClaim/Methods/Randomisation.lean` | Definitions trusted; Lean checks the proofs | 56 |
 | `StatClaim/Methods/RateTest.lean` | Definitions trusted; Lean checks the proofs | 77 |
-| `StatClaim/Methods/Registry.lean` | Trusted in full | 105 |
+| `StatClaim/Methods/Registry.lean` | Trusted in full | 129 |
 | `StatClaim/Methods/Results.lean` | Definitions trusted; Lean checks the proofs | 366 |
 | `StatClaim/Methods/Score.lean` | Definitions trusted; Lean checks the proofs | 90 |
 | `StatClaim/Methods/TwoStage.lean` | Definitions trusted; Lean checks the proofs | 73 |

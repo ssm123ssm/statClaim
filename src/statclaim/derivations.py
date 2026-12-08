@@ -36,6 +36,7 @@ from statclaim.language import (
     MatchedAnalysisIR,
     ObservationalStudyIR,
     OneArmCandidatesIR,
+    OneRateTestIR,
     OneSampleAnalysisIR,
     OneSampleScoreAnalysisIR,
     PearsonAnalysisIR,
@@ -1373,7 +1374,7 @@ def derive_family(name: str, family: FamilyIR) -> Derivation:
 
 
 def _one_sample_steps(
-    builder: _Builder, name: str, analysis: OneSampleAnalysisIR | OneSampleScoreAnalysisIR
+    builder: _Builder, name: str, analysis: OneSampleAnalysisIR | OneRateTestIR
 ) -> int:
     used = (
         builder.apply("sample-size-range", {"subject": name, "n": analysis.model.n}),
@@ -1406,15 +1407,13 @@ def _two_stage_steps(builder: _Builder, name: str, analysis: TwoStageAnalysisIR)
     return builder.apply("two-stage-contract", {"subject": name}, used)
 
 
-def derive_one_sample(
-    name: str, analysis: OneSampleAnalysisIR | OneSampleScoreAnalysisIR
-) -> Derivation:
+def derive_one_sample(name: str, analysis: OneSampleAnalysisIR | OneRateTestIR) -> Derivation:
     builder = _Builder()
     final = _one_sample_steps(builder, name, analysis)
     return Derivation(
         name,
         f"tests.binomial/{analysis.test}"
-        if isinstance(analysis, OneSampleScoreAnalysisIR)
+        if isinstance(analysis, OneRateTestIR)
         else "tests.binomial/binomial_test",
         builder.steps[final].conclusion,
         tuple(builder.steps),
@@ -1996,7 +1995,7 @@ def derive_program(program: ProgramIR) -> tuple[Derivation, ...]:
             derivations.append(derive_composed(binding.name, value))
         elif isinstance(value, FamilyIR):
             derivations.append(derive_family(binding.name, value))
-        elif isinstance(value, (OneSampleAnalysisIR, OneSampleScoreAnalysisIR)):
+        elif isinstance(value, (OneSampleAnalysisIR, OneRateTestIR)):
             derivations.append(derive_one_sample(binding.name, value))
         elif isinstance(value, TwoStageAnalysisIR):
             derivations.append(derive_two_stage(binding.name, value))

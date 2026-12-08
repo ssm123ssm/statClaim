@@ -64,6 +64,7 @@ from statclaim.language.ir import (
     OneSampleAnalysisIR,
     OneSampleObservationIR,
     OneSampleScoreAnalysisIR,
+    OneSampleTwoSidedAnalysisIR,
     OutcomeIR,
     OutcomeMeansIR,
     OutcomeNullIR,
@@ -560,6 +561,13 @@ def normalize(value: object) -> object:
                 "null_rate": str(rate),
                 "alpha": str(alpha),
                 "squared_cutoff": str(cutoff),
+            }
+        case OneSampleTwoSidedAnalysisIR(model, rate, alpha):
+            return {
+                "test": value.test,
+                "model": normalize(model),
+                "null_rate": str(rate),
+                "alpha": str(alpha),
             }
         case OneSampleAnalysisIR(model=model, null_rate=rate, alpha=alpha):
             return {

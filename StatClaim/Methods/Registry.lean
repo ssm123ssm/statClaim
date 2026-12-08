@@ -1,6 +1,7 @@
 module
 
 public import StatClaim.Methods.BinomialExactOneSided
+public import StatClaim.Methods.BinomialTwoSided
 public import StatClaim.Methods.FarringtonManning
 public import StatClaim.Methods.Fisher
 public import StatClaim.Methods.FisherExact
@@ -49,6 +50,7 @@ inductive MethodId where
   | binomialScore
   | binomialWald
   | twoStage
+  | binomialTwoSided
   deriving DecidableEq, Repr
 
 /-- The method an id names. -/
@@ -68,10 +70,11 @@ def MethodId.method : MethodId → Method
   | .binomialScore => StatClaim.Methods.BinomialScore.method
   | .binomialWald => StatClaim.Methods.BinomialWald.method
   | .twoStage => StatClaim.Methods.TwoStage.method
+  | .binomialTwoSided => StatClaim.Methods.BinomialTwoSided.method
 
 /-- Every registered method, in registry order. -/
 def MethodId.all : List MethodId :=
-  [.fisher, .wald, .score, .pearson, .likelihoodRatio, .farringtonManning, .fisherExact, .mcnemar, .mcnemarAsymptotic, .rateTest, .randomisation, .binomialExactOneSided, .binomialScore, .binomialWald, .twoStage]
+  [.fisher, .wald, .score, .pearson, .likelihoodRatio, .farringtonManning, .fisherExact, .mcnemar, .mcnemarAsymptotic, .rateTest, .randomisation, .binomialExactOneSided, .binomialScore, .binomialWald, .twoStage, .binomialTwoSided]
 
 /-- The method a canonical test key names. -/
 def MethodId.ofKey (key : String) : Option MethodId :=
@@ -79,6 +82,26 @@ def MethodId.ofKey (key : String) : Option MethodId :=
 
 theorem MethodId.ofKey_key (id : MethodId) : MethodId.ofKey id.method.key = some id := by
   cases id <;> rfl
+
+/-- Each method is declared with the binding the Python registry names. -/
+theorem MethodId.bindings : MethodId.all.map (·.method.binding) = [
+    "AnalysisIR",
+    "WaldAnalysisIR",
+    "ScoreAnalysisIR",
+    "PearsonAnalysisIR",
+    "LikelihoodRatioAnalysisIR",
+    "FarringtonManningAnalysisIR",
+    "AssociationAnalysisIR",
+    "MatchedAnalysisIR",
+    "AsymptoticMcNemarAnalysisIR",
+    "RateAnalysisIR",
+    "RandomisationAnalysisIR",
+    "OneSampleAnalysisIR",
+    "OneSampleScoreAnalysisIR",
+    "OneSampleWaldAnalysisIR",
+    "TwoStageAnalysisIR",
+    "OneSampleTwoSidedAnalysisIR"] := by
+  decide
 
 noncomputable section
 
@@ -99,6 +122,7 @@ def MethodId.member : (id : MethodId) → Option (Member id.method)
   | .binomialScore => none
   | .binomialWald => none
   | .twoStage => none
+  | .binomialTwoSided => none
 
 end
 

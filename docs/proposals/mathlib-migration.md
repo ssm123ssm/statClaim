@@ -1,6 +1,6 @@
 # Mathlib-inspired architecture
 
-Status: in progress. Steps 2–5 done.
+Status: in progress. Steps 2–6 done.
 
 ## Aim
 
@@ -84,5 +84,16 @@ size (`FixedRateRule`).
    of every pinned program (`Agreement.lean`) and the reference statements
    (`SemanticsReference.lean`) still hold, by `rfl` or rational arithmetic, and every
    corpus program prints the same canonical form.
-6. Demonstrate with a new method.
+6. Demonstrate (done): the two-sided exact binomial test, `binomial_two_sided_test`
+   ([example](../../examples/binomial_two_sided.stat)). In Lean it is one file,
+   `StatClaim/Methods/BinomialTwoSided.lean`: a `FixedRateRule` instance and one
+   theorem, that its size is at most its level for every input (from
+   `probabilityOrdered_rejection_mass_le`), so a certificate checks nothing numerical.
+   Its registry entry regenerates `Registry.lean` and `StatClaim.lean`. None of
+   `Syntax`, `Encode`, `Injective`, `Contracts`, `Meaning`, `Soundness` or `Theorems`
+   changed; each of the three baseline methods edited six or seven of them. The language
+   still names a method in about a dozen Python files (its typed object, builder,
+   constructor, canonical form, printer, fields, runner, report, contract derivation and
+   its checker, catalogue entry and studio label). Driving those from one entry too is
+   the natural next step, beyond this migration.
 7. Documentation.

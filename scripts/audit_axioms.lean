@@ -42,6 +42,7 @@ run_cmd do
     ``StatClaim.Modules.OneSampleScore.rejection_iff_real,
     ``StatClaim.Modules.OneSampleScore.probability,
     ``StatClaim.Semantics.FixedRateRule.risk_eq,
+    ``StatClaim.Methods.BinomialTwoSided.risk_le,
     ``StatClaim.Modules.OneSampleScore.wald_rejection_iff_real,
     ``StatClaim.PolynomialBound.le_of_check,
     ``StatClaim.PolynomialBound.pointProbability_eq,

@@ -331,6 +331,7 @@ BLOCKS = {
     "likelihood_ratio_test": ("analysis-contract", ANALYSIS_ASSUMPTIONS),
     **{test: ("analysis-contract", ANALYSIS_ASSUMPTIONS) for test in PROPORTION_Z_CONTRACT_IDS},
     "binomial_exact_one_sided": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
+    "binomial_two_sided_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
     "binomial_score_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
     "binomial_wald_test": ("one-sample-contract", ONE_SAMPLE_ASSUMPTIONS),
     "two_stage": ("two-stage-contract", TWO_STAGE_ASSUMPTIONS),
@@ -412,6 +413,7 @@ def _premises(name: str, analysis: dict) -> list[tuple[str, dict, bool]]:
         ]
     if analysis["test"] in (
         "binomial_exact_one_sided",
+        "binomial_two_sided_test",
         "binomial_score_test",
         "binomial_wald_test",
     ):
@@ -2697,6 +2699,7 @@ def _expected(derivation: dict) -> tuple[list[tuple], list[tuple], tuple[str, ..
         )
     policy_contracts = {
         "tests.binomial/binomial_test": "binomial_exact_one_sided",
+        "tests.binomial/binomial_two_sided_test": "binomial_two_sided_test",
         "tests.binomial/binomial_score_test": "binomial_score_test",
         "tests.binomial/binomial_wald_test": "binomial_wald_test",
         "designs.two_stage/two_stage_test": "two_stage",

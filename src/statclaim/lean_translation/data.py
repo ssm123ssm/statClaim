@@ -23,7 +23,7 @@ from statclaim.asymptotic import (
 )
 from statclaim.composition import CITED_RULES, cited_rule
 from statclaim.lean_translation.emit import rational
-from statclaim.lean_translation.methods import lean_test
+from statclaim.lean_translation.methods import BY_KEY, LEAN_METHODS, lean_test
 from statclaim.methods import METHODS, NULL_FORMS, OBSERVATIONAL, OUTCOMES
 from statclaim.planning import MarginTest, fisher_bounds, margin_grid
 from statclaim.wald import PROPORTION_Z_TESTS, find_certificate
@@ -67,26 +67,19 @@ SCOPES = {"finite_sample": "finiteSample", "asymptotic": "largeSample"}
 # null, observed data, a planning input or a claim declares nothing of its own, however the
 # file binds it. A test checks that every kind of test and combination is listed here.
 DECLARATIONS = (
-    "WaldAnalysisIR",
-    "ScoreAnalysisIR",
-    "PearsonAnalysisIR",
-    "LikelihoodRatioAnalysisIR",
-    "AsymptoticMcNemarAnalysisIR",
-    "FarringtonManningAnalysisIR",
-    "AnalysisIR",
-    "AssociationAnalysisIR",
-    "MatchedAnalysisIR",
-    "RateAnalysisIR",
-    "RandomisationAnalysisIR",
-    "OneSampleAnalysisIR",
-    "OneSampleScoreAnalysisIR",
-    "OneSampleWaldAnalysisIR",
-    "TwoStageAnalysisIR",
+    *(method.binding for method in LEAN_METHODS),
     "CitedAnalysisIR",
     "CitedAssociationIR",
     "ComposedFamilyIR",
     "SequentialIR",
     "FamilyIR",
+)
+# The tests of one rate in a one-arm sample.
+ONE_ARM_TESTS = (
+    "binomial_exact_one_sided",
+    "binomial_two_sided_test",
+    "binomial_score_test",
+    "binomial_wald_test",
 )
 EXACT_STUDY = {"fisher_exact", "mcnemar", "mcnemar_asymptotic", "rate_test"}
 # What an observational study declares: its design, the sizes it fixes, its variables,
@@ -331,12 +324,7 @@ def test(name: object, value: object) -> str:
             return f"{stated} {law}"
         return stated
     declared = isinstance(value, dict) and value.get("test") == DECLARED
-    if isinstance(value, dict) and value.get("test") in (
-        "binomial_exact_one_sided",
-        "binomial_score_test",
-        "binomial_wald_test",
-        "two_stage",
-    ):
+    if isinstance(value, dict) and value.get("test") in (*ONE_ARM_TESTS, "two_stage"):
         return policy_test(label, value)
     if isinstance(value, dict) and value.get("test") in PROPORTION_Z_TESTS:
         record = fields(value, ANALYSIS | {"squared_cutoff"}, "A two-proportion Z analysis")
@@ -483,13 +471,8 @@ def randomised(label: str, value: object) -> str:
 
 
 def policy_test(label: str, value: dict) -> str:
-    if value["test"] in ("binomial_exact_one_sided", "binomial_score_test", "binomial_wald_test"):
-        kind = {
-            "binomial_exact_one_sided": "oneSample",
-            "binomial_score_test": "oneSampleScore",
-            "binomial_wald_test": "oneSampleWald",
-        }[value["test"]]
-        has_cutoff = kind != "oneSample"
+    if value["test"] in ONE_ARM_TESTS:
+        has_cutoff = value["test"] in ("binomial_score_test", "binomial_wald_test")
         keys = {"test", "model", "null_rate", "alpha"}
         record = fields(
             value, keys | ({"squared_cutoff"} if has_cutoff else set()), "A one-sample analysis"
@@ -986,24 +969,8 @@ def premise_keys(name: str, subject: dict) -> list[tuple[str, str]]:
     analysis = subject.get("candidates", subject).get("analysis", subject)
     if "test" not in analysis:
         return []
-    return (
-        []
-        if analysis["test"]
-        in {
-            "fisher",
-            *PROPORTION_Z_TESTS,
-            "pearson_test",
-            "likelihood_ratio_test",
-            "farrington_manning",
-            "randomisation",
-            "binomial_exact_one_sided",
-            "binomial_score_test",
-            "binomial_wald_test",
-            "two_stage",
-            *EXACT_STUDY,
-        }
-        else [("level", name)]
-    )
+    # A registered method's level is part of its claim; another test's is a premise.
+    return [] if analysis["test"] in BY_KEY else [("level", name)]
 
 
 def premise_label(key: tuple[str, str], subject: dict | None = None) -> str:

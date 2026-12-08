@@ -25,8 +25,8 @@ from statclaim.language import (
     MatchedIntervalIR,
     MatchedResultIR,
     ObservationIR,
+    OneRateTestIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
     PearsonAnalysisIR,
     ProgramIR,
     ProportionIR,
@@ -155,7 +155,7 @@ def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ..
         subject,
         (
             OneSampleObservationIR,
-            OneSampleScoreAnalysisIR,
+            OneRateTestIR,
             TwoStageObservationIR,
             IntervalIR,
             DifferenceIntervalIR,

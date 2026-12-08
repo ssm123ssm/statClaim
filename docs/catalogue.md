@@ -85,6 +85,7 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 | ComposedFamily | A family, sequence or graph of analyses and other combinations; the members are assumed. | `analyses: list`, `alpha: exact number` |
 | OneArmModel | One arm with a fixed sample size. | `n: integer` |
 | OneSampleAnalysis | One-sided exact binomial test with its null rate and alpha. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
+| OneSampleTwoSidedAnalysis | A fixed one-arm sample, point null and level for the two-sided exact binomial test. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number` |
 | OneSampleScoreAnalysis | A fixed one-arm sample, point null, squared cutoff and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
 | OneSampleWaldAnalysis | A fixed one-arm sample, Wald cutoff, point null and requested Type I error ceiling. | `model: OneArmModel`, `null_rate: exact number`, `alpha: exact number`, `squared_cutoff: exact number` |
 | OneSampleObservation | Observed responses for a one-sample test. | `analysis: OneSampleAnalysis`, `responses: integer` |
@@ -678,6 +679,8 @@ One-sided exact binomial test for a single arm. Type I error is checked for ever
   One arm with n independent binary responses.
 - `binomial_test(model: OneArmModel, null_rate: number, alpha: level) -> OneSampleAnalysis`
   One-sided exact binomial test. Null: response rate <= null_rate. Rejects at the smallest response count whose upper tail probability at null_rate is at most alpha.
+- `binomial_two_sided_test(model: OneArmModel, null_rate: number, alpha: level) -> OneSampleTwoSidedAnalysis`
+  Two-sided exact binomial test of a response rate equal to null_rate. Rejects a count when the probability at null_rate of the counts no more likely than it is at most alpha. Lean proves the Type I bound for every sample size, null rate and level.
 - `binomial_score_test(model: OneArmModel, null_rate: number, squared_cutoff: number, alpha: level) -> OneSampleScoreAnalysis`
   Two-sided one-sample score rule for a binomial response rate equal to null_rate. Lean checks the exact rejection probability at that rate against the requested finite-sample ceiling.
 - `binomial_wald_test(model: OneArmModel, null_rate: number, squared_cutoff: number, alpha: level) -> OneSampleWaldAnalysis`

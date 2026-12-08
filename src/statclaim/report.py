@@ -796,6 +796,22 @@ def run_one_sample_score(
     return _certified(one_sample_score_report(n, rate, cutoff, alpha, estimated=estimated))
 
 
+def one_sample_two_sided_report(n: int, rate: Fraction, alpha: Fraction) -> dict:
+    return planning_report(
+        "design",
+        f"Two-sided exact binomial test with {n} responses has Type I error at most {alpha} "
+        f"when the response probability is {rate}.",
+        [
+            "Responses are independent with one common response rate.",
+            "The sample size, null rate and level were fixed before outcomes were observed.",
+        ],
+    )
+
+
+def run_one_sample_two_sided(n: int, rate: Fraction, alpha: Fraction) -> dict:
+    return _certified(one_sample_two_sided_report(n, rate, alpha))
+
+
 def mcnemar_asymptotic_report(n: int, cutoff: Fraction, alpha: Fraction) -> dict:
     return planning_report(
         "design",

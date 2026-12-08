@@ -1,9 +1,10 @@
 """The methods Lean gives meaning to, one entry each.
 
 This list is the one declaration of a method on the Lean side.
-`scripts/update_lean_methods.py` writes `StatClaim/Methods/Registry.lean` from it. The
-writer (`data.py`) reads it to name a test's method, and to name the Lean data it writes
-for one of the method's tests.
+`scripts/update_lean_methods.py` writes `StatClaim/Methods/Registry.lean` from it, and the
+registry checks that each Lean method is declared with the binding named here. The writer
+(`data.py`) reads it to name a test's method and the Lean data it writes, and to know which
+bindings the semantics declares.
 
 To add a method:
 - Write its Lean file under `StatClaim/Methods/`: its data, form, contract and claims, as a
@@ -23,7 +24,8 @@ class LeanMethod:
     constructor: str  # its `MethodId` constructor
     namespace: str  # the namespace of its `method` (and `member`) under StatClaim.Methods
     module: str  # the Lean module that defines it, under StatClaim/Methods
-    member: bool  # whether a combination can read its law and rejection event
+    binding: str  # the type of the binding that declares one of its tests
+    member: bool = False  # whether a combination can read its law and rejection event
     data: str = ""  # the full name of its data type, when not `StatClaim.Methods.{namespace}.Data`
 
     def constructor_of(self, name: str = "mk") -> str:
@@ -32,55 +34,86 @@ class LeanMethod:
         return f"{data}.{name}"
 
 
+ONE_SAMPLE_Z = "StatClaim.Methods.OneSampleZ.Data"
+
 LEAN_METHODS: tuple[LeanMethod, ...] = (
-    LeanMethod("fisher", "fisher", "Fisher", "Fisher", True),
-    LeanMethod("wald_test", "wald", "Wald", "Wald", True),
-    LeanMethod("score_test", "score", "Score", "Score", True),
-    LeanMethod("pearson_test", "pearson", "Pearson", "Pearson", True),
+    LeanMethod("fisher", "fisher", "Fisher", "Fisher", "AnalysisIR", member=True),
+    LeanMethod("wald_test", "wald", "Wald", "Wald", "WaldAnalysisIR", member=True),
+    LeanMethod("score_test", "score", "Score", "Score", "ScoreAnalysisIR", member=True),
+    LeanMethod("pearson_test", "pearson", "Pearson", "Pearson", "PearsonAnalysisIR", member=True),
     LeanMethod(
-        "likelihood_ratio_test", "likelihoodRatio", "LikelihoodRatio", "LikelihoodRatio", True
+        "likelihood_ratio_test",
+        "likelihoodRatio",
+        "LikelihoodRatio",
+        "LikelihoodRatio",
+        "LikelihoodRatioAnalysisIR",
+        member=True,
     ),
     LeanMethod(
-        "farrington_manning", "farringtonManning", "FarringtonManning", "FarringtonManning", True
+        "farrington_manning",
+        "farringtonManning",
+        "FarringtonManning",
+        "FarringtonManning",
+        "FarringtonManningAnalysisIR",
+        member=True,
     ),
-    LeanMethod("fisher_exact", "fisherExact", "FisherExact", "FisherExact", True),
-    LeanMethod("mcnemar", "mcnemar", "McNemar", "McNemar", True),
     LeanMethod(
-        "mcnemar_asymptotic", "mcnemarAsymptotic", "McNemarAsymptotic", "McNemarAsymptotic", True
+        "fisher_exact",
+        "fisherExact",
+        "FisherExact",
+        "FisherExact",
+        "AssociationAnalysisIR",
+        member=True,
     ),
-    LeanMethod("rate_test", "rateTest", "RateTest", "RateTest", True),
+    LeanMethod("mcnemar", "mcnemar", "McNemar", "McNemar", "MatchedAnalysisIR", member=True),
+    LeanMethod(
+        "mcnemar_asymptotic",
+        "mcnemarAsymptotic",
+        "McNemarAsymptotic",
+        "McNemarAsymptotic",
+        "AsymptoticMcNemarAnalysisIR",
+        member=True,
+    ),
+    LeanMethod("rate_test", "rateTest", "RateTest", "RateTest", "RateAnalysisIR", member=True),
     LeanMethod(
         "randomisation",
         "randomisation",
         "Randomisation",
         "Randomisation",
-        False,
-        "StatClaim.Semantics.Randomised",
+        "RandomisationAnalysisIR",
+        data="StatClaim.Semantics.Randomised",
     ),
     LeanMethod(
         "binomial_exact_one_sided",
         "binomialExactOneSided",
         "BinomialExactOneSided",
         "BinomialExactOneSided",
-        False,
+        "OneSampleAnalysisIR",
     ),
     LeanMethod(
         "binomial_score_test",
         "binomialScore",
         "BinomialScore",
         "OneSampleZ",
-        False,
-        "StatClaim.Methods.OneSampleZ.Data",
+        "OneSampleScoreAnalysisIR",
+        data=ONE_SAMPLE_Z,
     ),
     LeanMethod(
         "binomial_wald_test",
         "binomialWald",
         "BinomialWald",
         "OneSampleZ",
-        False,
-        "StatClaim.Methods.OneSampleZ.Data",
+        "OneSampleWaldAnalysisIR",
+        data=ONE_SAMPLE_Z,
     ),
-    LeanMethod("two_stage", "twoStage", "TwoStage", "TwoStage", False),
+    LeanMethod("two_stage", "twoStage", "TwoStage", "TwoStage", "TwoStageAnalysisIR"),
+    LeanMethod(
+        "binomial_two_sided_test",
+        "binomialTwoSided",
+        "BinomialTwoSided",
+        "BinomialTwoSided",
+        "OneSampleTwoSidedAnalysisIR",
+    ),
 )
 
 BY_KEY = {method.key: method for method in LEAN_METHODS}

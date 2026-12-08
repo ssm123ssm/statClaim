@@ -39,6 +39,7 @@ from statclaim.language import (
     OneArmCandidatesIR,
     OneSampleObservationIR,
     OneSampleScoreAnalysisIR,
+    OneSampleTwoSidedAnalysisIR,
     PearsonAnalysisIR,
     ProportionIR,
     ProportionZAnalysisIR,
@@ -94,6 +95,7 @@ from statclaim.report import (
     run_mcnemar_asymptotic,
     run_one_sample_score,
     run_one_sample_search,
+    run_one_sample_two_sided,
     run_pearson,
     run_policy_plan,
     run_power_plan,
@@ -164,6 +166,8 @@ def _run_request(request: RequestIR, project: Path, output: Path, timeout: float
             subject.alpha,
             corrected=subject.correction == "yates",
         )
+    if isinstance(subject, OneSampleTwoSidedAnalysisIR):
+        return run_one_sample_two_sided(subject.model.n, subject.null_rate, subject.alpha)
     if isinstance(subject, OneSampleScoreAnalysisIR):
         return run_one_sample_score(
             subject.model.n,

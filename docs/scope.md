@@ -55,7 +55,10 @@ What is supported:
   only), for McNemar's test, and for the rate test given its number of events.
 - **One arm.** The one-sided exact binomial test, for planning and for an
   observed count, and exact confidence intervals with coverage for every true
-  rate. The two-sided `binomial_score_test` checks the exact rejection
+  rate. The two-sided exact `binomial_two_sided_test` rejects when the
+  probability-ordered p-value is at most alpha; Lean proves its Type I bound for
+  every sample size, null rate and level. [Example](../examples/binomial_two_sided.stat).
+  The two-sided `binomial_score_test` checks the exact rejection
   probability at a specified null rate. [Score tutorial](../examples/tutorial/50_one_sample_score.stat).
   The two-sided `binomial_wald_test` uses the observed variance and rejects
   a zero-variance count when the difference from the null is nonzero.

@@ -176,6 +176,21 @@ example (o : ObservedCounts) (r : ReportedResult) :
 
 noncomputable def asReal (f : ProbabilityFraction) : ℝ := (f.num : ℝ) / f.den
 
+-- A method added by proving its property: the two-sided exact binomial test rejects a count
+-- whose probability-ordered p-value is at most the level, and its claim is the size there.
+example (n : ℕ) (reference level : ProbabilityFraction) :
+    (Request.typeI (.method "b" .binomialTwoSided
+      (Methods.BinomialTwoSided.Data.mk n reference level))).Holds i ↔
+    (ProbabilityTheory.binomial n (ratPoint reference.num reference.den reference.bounded
+      reference.positive)).real
+      {k | (Methods.BinomialTwoSided.tail ⟨n, reference, level⟩ k : ℚ) ≤
+        level.value * (reference.den : ℚ) ^ n} ≤ (level.value : ℝ) := Iff.rfl
+
+-- One count of ten at rate 1/2: the p-value is 22/1024, as in R's binom.test.
+example : Methods.BinomialTwoSided.tail
+    ⟨10, ⟨1, 2, by decide, by decide, by decide⟩, ⟨1, 20, by decide, by decide, by decide⟩⟩ 1 =
+    22 := by decide
+
 example (n count critical : ℕ) (reference level : ProbabilityFraction) (r : ReportedResult) :
     (Request.checkedResult "answer"
       (.method "a" .binomialExactOneSided (Methods.BinomialExactOneSided.Data.mk n reference level))

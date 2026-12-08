@@ -31,7 +31,8 @@ and the build checks that the new entry is told apart from the others.
    members of a combination also gives a `Member`: their law and rejection event. A
    test of equal proportions on two binomial arms that rejects by a decidable rule gets
    its check and refutation from an `EqualProportionsRule` instance, and a test of one
-   binomial rate from a `FixedRateRule`. Add the method to
+   binomial rate from a `FixedRateRule`. `StatClaim/Methods/BinomialTwoSided.lean` is a
+   short example: an instance and one theorem. Add the method to
    `lean_translation/methods.py` and run `uv run python scripts/update_lean_methods.py`,
    which writes `StatClaim/Methods/Registry.lean`. The semantics reads every method
    through the registry (`Test.method`), so the syntax, encoding, injectivity and

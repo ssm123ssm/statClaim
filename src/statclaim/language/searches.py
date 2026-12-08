@@ -34,6 +34,7 @@ from statclaim.language.ir import (
     OneSampleAnalysisIR,
     OneSampleObservationIR,
     OneSampleScoreAnalysisIR,
+    OneSampleTwoSidedAnalysisIR,
     OneSampleWaldAnalysisIR,
     PrecisionTargetIR,
     PriorIR,
@@ -164,6 +165,13 @@ def _binomial_test(arguments: dict[str, LocatedValue], span: Span) -> OneSampleA
     if not 0 < rate.value < 1:
         fail("domain", "null_rate must lie strictly between 0 and 1.", rate.span)
     return OneSampleAnalysisIR(arguments["model"].value, rate.value, arguments["alpha"].value)
+
+
+def _binomial_two_sided_test(
+    arguments: dict[str, LocatedValue], span: Span
+) -> OneSampleTwoSidedAnalysisIR:
+    test = _binomial_test(arguments, span)
+    return OneSampleTwoSidedAnalysisIR(test.model, test.null_rate, test.alpha)
 
 
 def _binomial_score_test(

@@ -358,6 +358,10 @@ OBJECT_CLASSES = {
         "Core statistical objects",
         "One-sided exact binomial test with its null rate and alpha.",
     ),
+    "OneSampleTwoSidedAnalysis": (
+        "Core statistical objects",
+        "A fixed one-arm sample, point null and level for the two-sided exact binomial test.",
+    ),
     "OneSampleScoreAnalysis": (
         "Core statistical objects",
         "A fixed one-arm sample, point null, squared cutoff and requested Type I error ceiling.",

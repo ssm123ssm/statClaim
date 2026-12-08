@@ -177,6 +177,7 @@ from statclaim.language.searches import (
     _allocated,
     _binomial_score_test,
     _binomial_test,
+    _binomial_two_sided_test,
     _binomial_wald_test,
     _candidates,
     _cluster_counts,
@@ -1904,6 +1905,17 @@ MODULES = {
                     "null_rate. Rejects at the smallest response count whose upper tail "
                     "probability at null_rate is at most alpha.",
                     lean=in_lean("analysis", ONE_SAMPLE),
+                ),
+                _constructor(
+                    "binomial_two_sided_test",
+                    (("model", OneArmModelIR), ("null_rate", "number"), ("alpha", "level")),
+                    "OneSampleTwoSidedAnalysis",
+                    _binomial_two_sided_test,
+                    documentation="Two-sided exact binomial test of a response rate equal "
+                    "to null_rate. Rejects a count when the probability at null_rate of the "
+                    "counts no more likely than it is at most alpha. Lean proves the Type I "
+                    "bound for every sample size, null rate and level.",
+                    lean=in_lean("analysis", "Methods/BinomialTwoSided"),
                 ),
                 _constructor(
                     "binomial_score_test",

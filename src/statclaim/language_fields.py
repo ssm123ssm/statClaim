@@ -66,6 +66,7 @@ from statclaim.language import (
     OneSampleAnalysisIR,
     OneSampleObservationIR,
     OneSampleScoreAnalysisIR,
+    OneSampleTwoSidedAnalysisIR,
     OneSampleWaldAnalysisIR,
     OutcomeIR,
     OutcomeMeansIR,
@@ -765,6 +766,11 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
             "squared_cutoff": FieldSpec(Fraction, description="Squared critical value."),
         }
         for kind in (OneSampleScoreAnalysisIR, OneSampleWaldAnalysisIR)
+    },
+    OneSampleTwoSidedAnalysisIR: {
+        "model": FieldSpec(OneArmModelIR),
+        "null_rate": FieldSpec(Fraction),
+        "alpha": FieldSpec(Fraction, description="Requested finite-sample error ceiling."),
     },
     OneSampleAnalysisIR: {
         "model": FieldSpec(OneArmModelIR),
