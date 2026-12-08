@@ -21,30 +21,20 @@ from statclaim.composition import composition_claims
 from statclaim.language import (
     LANGUAGE_VERSION,
     AnalysisIR,
-    AssociationAnalysisIR,
     AssociationResultIR,
-    AsymptoticMcNemarAnalysisIR,
     CitedAnalysisIR,
     CitedAssociationIR,
     ComposedFamilyIR,
     EffectIntervalIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
-    LikelihoodRatioAnalysisIR,
     MatchedAnalysisIR,
     MatchedIntervalIR,
     MatchedResultIR,
     ObservationIR,
     OneArmCandidatesIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
-    OneSampleTwoSidedAnalysisIR,
-    PearsonAnalysisIR,
     ProportionIR,
-    ProportionZAnalysisIR,
-    RandomisationAnalysisIR,
-    RateAnalysisIR,
     RateRatioIR,
     RateResultIR,
     RequestIR,
@@ -75,9 +65,9 @@ from statclaim.language_values import (
 )
 from statclaim.methods.core import GRADES, SCOPES
 from statclaim.methods.identify import identify
+from statclaim.proved import hook, of
 from statclaim.reference import SCOPE_NOTE
 from statclaim.report import (
-    run_association,
     run_association_plan,
     run_association_result,
     run_association_search,
@@ -85,29 +75,20 @@ from statclaim.report import (
     run_composition,
     run_count_search,
     run_effect_interval,
-    run_farrington_manning,
     run_incidence,
     run_interval,
-    run_likelihood_ratio,
     run_margin,
     run_margin_search,
     run_matched,
-    run_mcnemar_asymptotic,
-    run_one_sample_score,
     run_one_sample_search,
-    run_one_sample_two_sided,
-    run_pearson,
     run_policy_plan,
     run_power_plan,
-    run_proportion_z,
-    run_randomisation,
     run_sample_size,
     run_stage_result,
     run_total_search,
     run_two_stage_search,
     test_design,
     verify_design,
-    verify_design_only,
     verify_family,
 )
 from statclaim.verification import digest, lean_available
@@ -152,51 +133,8 @@ def _count_template(analysis, target, bounds: tuple[int, int], minimal: bool):
 
 def _run_request(request: RequestIR, project: Path, output: Path, timeout: float) -> dict:
     subject = request.claim.subject
-    if isinstance(subject, LikelihoodRatioAnalysisIR):
-        model = subject.plan.model
-        return run_likelihood_ratio(
-            model.n_control, model.n_treatment, subject.ratio_cutoff, subject.alpha
-        )
-    if isinstance(subject, PearsonAnalysisIR):
-        model = subject.plan.model
-        return run_pearson(
-            model.n_control,
-            model.n_treatment,
-            subject.squared_cutoff,
-            subject.alpha,
-            corrected=subject.correction == "yates",
-        )
-    if isinstance(subject, OneSampleTwoSidedAnalysisIR):
-        return run_one_sample_two_sided(subject.model.n, subject.null_rate, subject.alpha)
-    if isinstance(subject, OneSampleScoreAnalysisIR):
-        return run_one_sample_score(
-            subject.model.n,
-            subject.null_rate,
-            subject.squared_cutoff,
-            subject.alpha,
-            estimated=subject.test == "binomial_wald_test",
-        )
-    if isinstance(subject, AsymptoticMcNemarAnalysisIR):
-        return run_mcnemar_asymptotic(
-            subject.plan.model.pairs, subject.squared_cutoff, subject.alpha
-        )
-    if isinstance(subject, FarringtonManningAnalysisIR):
-        model = subject.plan.model
-        return run_farrington_manning(
-            model.n_control,
-            model.n_treatment,
-            subject.hypothesis.value,
-            subject.squared_cutoff,
-            subject.alpha,
-        )
-    if isinstance(subject, ProportionZAnalysisIR):
-        return run_proportion_z(
-            subject.plan.model.n_control,
-            subject.squared_cutoff,
-            subject.alpha,
-            pooled=subject.test == "score_test",
-            n_treatment=subject.plan.model.n_treatment,
-        )
+    if (run := hook(of(subject), "run")) is not None:
+        return run(subject, request, {"project": project, "output": output, "timeout": timeout})
     if isinstance(subject, (CitedAnalysisIR, CitedAssociationIR)):
         # The contract checks passed during compilation. No backend runs: the
         # guarantee is the published result, restated with its assumptions.
@@ -226,7 +164,7 @@ def _run_request(request: RequestIR, project: Path, output: Path, timeout: float
         # The analysis's kind runs the claim: see plan_kinds.KINDS.
         kind = plan_kinds.kind_of(planned_analysis(subject))
         return plan_kinds.resolve(kind.calculate)(report, subject, request, options)
-    if isinstance(subject, (RateAnalysisIR, RateResultIR, RateRatioIR, ProportionIR)):
+    if isinstance(subject, (RateResultIR, RateRatioIR, ProportionIR)):
         plan = getattr(getattr(subject, "analysis", subject), "plan", None)
         return run_incidence(
             subject.lower(),
@@ -236,7 +174,7 @@ def _run_request(request: RequestIR, project: Path, output: Path, timeout: float
             output=output,
             timeout=timeout,
         )
-    if isinstance(subject, (MatchedAnalysisIR, MatchedResultIR, MatchedIntervalIR)):
+    if isinstance(subject, (MatchedResultIR, MatchedIntervalIR)):
         analysis = getattr(subject, "analysis", subject)
         plan = getattr(analysis, "plan", None)
         return run_matched(
@@ -307,8 +245,8 @@ def _run_request(request: RequestIR, project: Path, output: Path, timeout: float
         )
     if request.claim.kind == "familywise" and isinstance(subject, FamilyIR):
         return verify_family(subject.lower(), project=project, output=output, timeout=timeout)
-    margin = subject.analysis if isinstance(subject, ObservationIR) else subject
-    if isinstance(margin, AnalysisIR) and margin.alternative == "margin":
+    margin = subject.analysis if isinstance(subject, ObservationIR) else None
+    if margin is not None and margin.alternative == "margin":
         observed = None
         if isinstance(subject, ObservationIR):
             observed = (subject.control_successes, subject.treatment_successes)
@@ -319,24 +257,6 @@ def _run_request(request: RequestIR, project: Path, output: Path, timeout: float
             output=output,
             timeout=timeout,
         )
-    if isinstance(subject, AssociationAnalysisIR):
-        return run_association(
-            subject.lower(),
-            stopping=subject.plan.stopping,
-            project=project,
-            output=output,
-            timeout=timeout,
-        )
-    if isinstance(subject, RandomisationAnalysisIR):
-        return run_randomisation(
-            subject.lower(),
-            stopping=subject.plan.stopping,
-            project=project,
-            output=output,
-            timeout=timeout,
-        )
-    if request.claim.kind == "typeI" and isinstance(subject, AnalysisIR):
-        return verify_design_only(subject.lower(), project=project, output=output, timeout=timeout)
     if request.claim.kind != "result" or not isinstance(subject, ObservationIR):
         raise ValueError("This claim has no registered verification adapter.")
     options = {

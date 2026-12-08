@@ -13,7 +13,6 @@ from statclaim.family import inspect_family
 from statclaim.language import (
     AssociationAnalysisIR,
     AssociationResultIR,
-    AsymptoticMcNemarAnalysisIR,
     CalculationResultIR,
     CitedAnalysisIR,
     CitedAssociationIR,
@@ -22,23 +21,15 @@ from statclaim.language import (
     DifferenceIntervalIR,
     EffectIntervalIR,
     FamilyIR,
-    FarringtonManningAnalysisIR,
     FeasibilityIR,
     IntervalIR,
-    LikelihoodRatioAnalysisIR,
     LocatedValue,
     MatchedAnalysisIR,
     MatchedIntervalIR,
     MatchedResultIR,
     ObservationIR,
     OneSampleObservationIR,
-    OneSampleScoreAnalysisIR,
-    OneSampleTwoSidedAnalysisIR,
-    PearsonAnalysisIR,
     ProportionIR,
-    ProportionZAnalysisIR,
-    RandomisationAnalysisIR,
-    RateAnalysisIR,
     RateRatioIR,
     RateResultIR,
     RequestIR,
@@ -65,23 +56,15 @@ from statclaim.planning import (
     planning_assumptions,
     policy_assumptions,
 )
+from statclaim.proved import hook, of
 from statclaim.report import (
-    association_report,
     association_result_report,
     effect_interval_report,
-    farrington_manning_report,
     incidence_report,
     interval_report,
-    likelihood_ratio_report,
     margin_report,
     matched_report,
-    mcnemar_asymptotic_report,
-    one_sample_score_report,
-    one_sample_two_sided_report,
-    pearson_report,
     planning_report,
-    proportion_z_report,
-    randomisation_report,
     stage_result_report,
 )
 
@@ -395,14 +378,16 @@ def _inspect(request: RequestIR) -> dict:
     subject = request.claim.subject
     if request.claim.kind in ("meets", "sample_size"):
         return inspect_planning(request)
-    if isinstance(subject, (RateAnalysisIR, RateResultIR, RateRatioIR, ProportionIR)):
+    if (describe := hook(of(subject), "describe")) is not None:
+        return describe(subject, request)
+    if isinstance(subject, (RateResultIR, RateRatioIR, ProportionIR)):
         plan = getattr(getattr(subject, "analysis", subject), "plan", None)
         return incidence_report(
             subject.lower(),
             stopping=plan.stopping if plan is not None else "fixed",
             verify=request.operation == "verify",
         )
-    if isinstance(subject, (MatchedAnalysisIR, MatchedResultIR, MatchedIntervalIR)):
+    if isinstance(subject, (MatchedResultIR, MatchedIntervalIR)):
         plan = getattr(getattr(subject, "analysis", subject), "plan", None)
         return matched_report(
             subject.lower(),
@@ -436,55 +421,6 @@ def _inspect(request: RequestIR) -> dict:
         return composed_report(subject)
     if isinstance(subject, FamilyIR):
         return inspect_family(subject.lower())
-    if isinstance(subject, RandomisationAnalysisIR):
-        return randomisation_report(subject.lower(), stopping=subject.plan.stopping)
-    if isinstance(subject, AssociationAnalysisIR):
-        return association_report(subject.lower(), stopping=subject.plan.stopping)
-    if isinstance(subject, LikelihoodRatioAnalysisIR):
-        model = subject.plan.model
-        return likelihood_ratio_report(
-            model.n_control, model.n_treatment, subject.ratio_cutoff, subject.alpha
-        )
-    if isinstance(subject, PearsonAnalysisIR):
-        model = subject.plan.model
-        return pearson_report(
-            model.n_control,
-            model.n_treatment,
-            subject.squared_cutoff,
-            subject.alpha,
-            corrected=subject.correction == "yates",
-        )
-    if isinstance(subject, OneSampleTwoSidedAnalysisIR):
-        return one_sample_two_sided_report(subject.model.n, subject.null_rate, subject.alpha)
-    if isinstance(subject, OneSampleScoreAnalysisIR):
-        return one_sample_score_report(
-            subject.model.n,
-            subject.null_rate,
-            subject.squared_cutoff,
-            subject.alpha,
-            estimated=subject.test == "binomial_wald_test",
-        )
-    if isinstance(subject, AsymptoticMcNemarAnalysisIR):
-        return mcnemar_asymptotic_report(
-            subject.plan.model.pairs, subject.squared_cutoff, subject.alpha
-        )
-    if isinstance(subject, FarringtonManningAnalysisIR):
-        model = subject.plan.model
-        return farrington_manning_report(
-            model.n_control,
-            model.n_treatment,
-            subject.hypothesis.value,
-            subject.squared_cutoff,
-            subject.alpha,
-        )
-    if isinstance(subject, ProportionZAnalysisIR):
-        return proportion_z_report(
-            subject.plan.model.n_control,
-            subject.squared_cutoff,
-            subject.alpha,
-            pooled=subject.test == "score_test",
-            n_treatment=subject.plan.model.n_treatment,
-        )
     analysis = subject.analysis if isinstance(subject, ObservationIR) else subject
     if analysis.alternative == "margin":
         observed = None

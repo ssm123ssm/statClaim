@@ -29,15 +29,10 @@ from statclaim.language import (
     MODULES,
     OPERATION_BACKENDS,
     OPERATIONS,
-    AsymptoticMcNemarAnalysisIR,
     CalculationResultIR,
     ClaimIR,
-    FarringtonManningAnalysisIR,
     FieldIR,
-    LikelihoodRatioAnalysisIR,
     LocatedValue,
-    PearsonAnalysisIR,
-    ProportionZAnalysisIR,
     ValueType,
     VerificationResultIR,
     _typed,
@@ -59,6 +54,7 @@ from statclaim.language_syntax import (
 )
 from statclaim.lean_report import described
 from statclaim.lsp_features import Document
+from statclaim.proved import hook, of
 from statclaim.reference import PARAMETER_CHOICES
 from statclaim.verification import lean_available
 
@@ -591,27 +587,6 @@ def level(alpha):
     return f"{alpha} ({float(alpha) * 100:.3g}%)"
 
 
-def analysis_title(value):
-    if hasattr(value, "method"):
-        return value.method.title
-    if isinstance(value, AsymptoticMcNemarAnalysisIR):
-        return "Uncorrected McNemar test"
-    if isinstance(value, PearsonAnalysisIR):
-        return (
-            "Pearson test with Yates correction" if value.correction == "yates" else "Pearson test"
-        )
-    if isinstance(value, FarringtonManningAnalysisIR):
-        return "Farrington–Manning score test"
-    if isinstance(value, ProportionZAnalysisIR):
-        return "Pooled score test" if value.test == "score_test" else "Unpooled Wald test"
-    if type(value).__name__ == "RandomisationAnalysisIR":
-        return "Randomisation test"
-    alternative = getattr(value, "alternative", "two_sided")
-    if alternative == "margin":
-        return "Exact difference test"
-    return "Fisher's exact test" if alternative == "two_sided" else "One-sided Fisher's exact test"
-
-
 def fixed_by(study):
     """What an observational design fixed, in words."""
     if study.design == "person_time_cohort":
@@ -664,12 +639,6 @@ def observational_reading(value):
             f"Observed: {value.exposed_events} events in {value.exposed_time} exposed and "
             f"{value.unexposed_events} in {value.unexposed_time} unexposed person-time"
         )
-    if kind == "RateAnalysisIR":
-        study = value.plan.model
-        return (
-            f"Exact test of equal rates of {study.outcome} with and without {study.exposure}, "
-            f"at level {level(value.alpha)}"
-        )
     if kind == "MatchedStudyIR":
         return (
             f"{value.pairs} cases of {value.outcome}, each matched to one control, asked about "
@@ -678,12 +647,6 @@ def observational_reading(value):
     if kind == "MatchedPairsIR":
         _, b, c, _ = value.cells
         return f"Observed: {b + c} discordant pairs, {b} with only the case exposed"
-    if kind == "MatchedAnalysisIR":
-        study = value.plan.model
-        return (
-            f"McNemar's exact test of association between {study.exposure} and "
-            f"{study.outcome} within pairs, at level {level(value.alpha)}"
-        )
     if kind == "CaseControlStudyIR":
         return (
             f"{value.cases} cases of {value.outcome} and {value.controls} controls, asked "
@@ -698,12 +661,6 @@ def observational_reading(value):
     if kind == "AssociationNullIR":
         study = value.model
         return f"Null: no association between {study.exposure} and {study.outcome}"
-    if kind == "AssociationAnalysisIR":
-        study = value.plan.model
-        return (
-            f"Fisher's exact test of association between {study.exposure} and "
-            f"{study.outcome}, at level {level(value.alpha)}"
-        )
     return None
 
 
@@ -857,6 +814,8 @@ def reading(value, expression):
     # A planned interval and its sizes read the same for trials and observational studies.
     if kind in ("PlannedIntervalIR", "IntervalCandidatesIR"):
         return PLANNING_READINGS[kind](value)
+    if (read := hook(of(value), "reading")) is not None:
+        return read(value)
     if getattr(value, "observational", False) or getattr(
         getattr(value, "model", None) or getattr(getattr(value, "plan", None), "model", None),
         "observational",
@@ -887,40 +846,9 @@ def reading(value, expression):
         return f"A fixed sample of {sizes}" if value.stopping == "fixed" else f"Sampling of {sizes}"
     if hasattr(value, "statement") and hasattr(value, "predicate"):
         return f"Null: {value.statement}"
-    if isinstance(
-        value, (ProportionZAnalysisIR, AsymptoticMcNemarAnalysisIR, FarringtonManningAnalysisIR)
-    ):
-        return (
-            f"{analysis_title(value)} of {value.hypothesis.statement}, "
-            f"with squared cutoff {value.squared_cutoff} and claimed Type I error "
-            f"at most {level(value.alpha)}"
-        )
-    if isinstance(value, LikelihoodRatioAnalysisIR):
-        return (
-            f"{analysis_title(value)} of {value.hypothesis.statement}, with ratio cutoff "
-            f"{value.ratio_cutoff} and claimed Type I error at most {level(value.alpha)}"
-        )
     if hasattr(value, "hypothesis") and hasattr(value, "alpha"):
         statement, at = value.hypothesis.statement, level(value.alpha)
-        return f"{analysis_title(value)} of {statement}, at level {at}"
-    if kind == "OneSampleTwoSidedAnalysisIR":
-        return (
-            f"Two-sided exact binomial test of response rate {value.null_rate}, "
-            f"with claimed Type I error at most {level(value.alpha)}"
-        )
-    if kind in ("OneSampleScoreAnalysisIR", "OneSampleWaldAnalysisIR"):
-        method = "Wald" if kind == "OneSampleWaldAnalysisIR" else "score"
-        return (
-            f"Two-sided {method} test of response rate {value.null_rate}, with squared "
-            f"cutoff {value.squared_cutoff} and claimed Type I error at most {level(value.alpha)}"
-        )
-    if kind == "OneSampleAnalysisIR":
-        return (
-            f"Exact binomial test that the response rate exceeds {value.null_rate}, "
-            f"at level {level(value.alpha)}, with {value.model.n} participants"
-        )
-    if kind == "TwoStageAnalysisIR":
-        return f"Two-stage test of a response rate above {value.null_rate}"
+        return f"{value.method.title} of {statement}, at level {at}"
     if kind == "FamilyIR":
         count = len(value.analyses)
         return f"Bonferroni family of {count} analyses sharing level {level(value.alpha)}"

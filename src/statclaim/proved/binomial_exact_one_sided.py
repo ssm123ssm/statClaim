@@ -1,6 +1,6 @@
 """The one-sided exact binomial test of one response rate."""
 
-from statclaim.proved.core import ProvedMethod
+from statclaim.proved.core import ProvedMethod, level
 
 METHOD = ProvedMethod(
     "binomial_exact_one_sided",
@@ -17,3 +17,18 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+CUTOFF_FIELD = False
+
+
+def reading(test) -> str:
+    return (
+        f"Exact binomial test that the response rate exceeds {test.null_rate}, "
+        f"at level {level(test.alpha)}, with {test.model.n} participants"
+    )
+
+
+def lean(label: str, record: dict) -> str:
+    from statclaim.lean_translation import data
+
+    return data.one_arm(label, record, cutoff=CUTOFF_FIELD)

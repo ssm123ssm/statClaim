@@ -7,7 +7,6 @@ from statclaim.composition import composition_claims
 from statclaim.design import Design, inspect_design
 from statclaim.family import FisherFamily, inspect_family
 from statclaim.fisher import FisherResult, fisher_exact
-from statclaim.matched import matched_assumptions
 from statclaim.planning import (
     DIFFERENCE_ASSUMPTIONS,
     INTERVAL_ASSUMPTIONS,
@@ -118,7 +117,7 @@ def verify_design(
             ),
         }
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def verify_design_only(
@@ -151,7 +150,7 @@ def verify_design_only(
             "this is not evidence of inflated error.",
         }
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def verify_family(
@@ -167,7 +166,7 @@ def verify_family(
             "this is not evidence of inflated error.",
         }
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def planning_report(scope: str, target_property: str, assumptions: list[str]) -> dict:
@@ -191,19 +190,19 @@ def run_composition(report: dict, composition, *, project: Path, output, timeout
     """How the members' levels combine, proved in Lean with the program: outright when Lean
     proves every member, otherwise conditional on the members' premises."""
     report["combination_words"] = composition_claims(composition)
-    return _certified(report)
+    return certified(report)
 
 
 def _approx(record: dict) -> str:
     return f"approximately {record['decimal_approximation']}"
 
 
-def _unmet(report: dict, stage: str, code: str, message: str) -> dict:
+def unmet(report: dict, stage: str, code: str, message: str) -> dict:
     report["verification"] = {"stage": stage, "code": code, "message": message}
     return report
 
 
-def _certified(report: dict) -> dict:
+def certified(report: dict) -> dict:
     """The claim's evidence from the program certificate `check` built for this run, or
     why it has none: no Lean here, or a claim the program's Lean build did not prove."""
     attached = _from_program(report)
@@ -237,7 +236,7 @@ def run_power_plan(
     if not verify:
         return report
     if not calculation["typeI_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "typeI_target",
             "typeI_target_not_established",
@@ -246,7 +245,7 @@ def run_power_plan(
             "this is not evidence that the actual error exceeds the request.",
         )
     if not calculation["power_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "power_target",
             "power_target_not_met",
@@ -255,7 +254,7 @@ def run_power_plan(
             "combined planning claim. The Type I component is supported separately by the "
             "Fisher theorem. This says nothing about whether the null is true.",
         )
-    return _certified(report)
+    return certified(report)
 
 
 def run_sample_size(
@@ -287,7 +286,7 @@ def run_sample_size(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -321,7 +320,7 @@ def run_association_plan(
     if not verify:
         return report
     if not calculation["typeI_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "typeI_target",
             "typeI_target_not_established",
@@ -330,7 +329,7 @@ def run_association_plan(
             "evidence that the actual error exceeds the request.",
         )
     if not calculation["power_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "power_target",
             "power_target_not_met",
@@ -339,7 +338,7 @@ def run_association_plan(
             "combined planning claim. The Type I component is supported separately by the "
             "theorem. This says nothing about whether there is an association.",
         )
-    report = _certified(report)
+    report = certified(report)
     report["limitations"] = [NOT_CAUSAL]
     return report
 
@@ -372,7 +371,7 @@ def run_association_search(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -411,7 +410,7 @@ def run_total_search(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -453,7 +452,7 @@ def run_count_search(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -489,7 +488,7 @@ def run_policy_plan(
     if not verify:
         return report
     if not calculation["typeI_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "typeI_target",
             "typeI_target_not_met",
@@ -498,7 +497,7 @@ def run_policy_plan(
             "No evidence is issued.",
         )
     if not calculation["power_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "power_target",
             "power_target_not_met",
@@ -506,7 +505,7 @@ def run_policy_plan(
             f"{plan.minimum_power} at the alternative rate. No evidence is issued for the "
             "combined planning claim.",
         )
-    return _certified(report)
+    return certified(report)
 
 
 def run_one_sample_search(
@@ -532,7 +531,7 @@ def run_one_sample_search(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -562,7 +561,7 @@ def run_binomial_result(
     report["decision"] = "reject_null" if result.reject_null else "do_not_reject_null"
     if not verify:
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def interval_report(interval: "BinomialInterval | DifferenceInterval", *, verify: bool) -> dict:
@@ -598,7 +597,7 @@ def run_interval(
     report["decision"] = "interval_reported"
     if not verify:
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def run_two_stage_search(
@@ -628,7 +627,7 @@ def run_two_stage_search(
         report["calculation"] = {**search, "power_target_met": False}
         report["decision"] = "no_feasible_candidate"
         if verify:
-            _unmet(
+            unmet(
                 report,
                 "search_exhausted",
                 "no_feasible_candidate",
@@ -669,7 +668,7 @@ def run_stage_result(
     report["decision"] = result.decision
     if not verify:
         return report
-    return _certified(report)
+    return certified(report)
 
 
 def proportion_z_report(
@@ -696,7 +695,7 @@ def run_proportion_z(
     from statclaim.asymptotic import table_certificate, unbalanced_wald_weights
     from statclaim.wald import find_certificate
 
-    report = _certified(
+    report = certified(
         proportion_z_report(n, cutoff, alpha, pooled=pooled, n_treatment=n_treatment)
     )
     if report.get("verification", {}).get("stage") == "proof":
@@ -711,164 +710,8 @@ def run_proportion_z(
             return report
         message = f"The interval check did not establish the requested ceiling {alpha}."
         if pooled:
-            return _unmet(report, "typeI_target", "score_bound_unproved", message)
-        return _unmet(report, "typeI_target", "wald_bound_unproved", message)
-    return report
-
-
-def likelihood_ratio_report(nc: int, nt: int, cutoff: Fraction, alpha: Fraction) -> dict:
-    return planning_report(
-        "design",
-        f"Binomial likelihood-ratio test with {nc} controls, {nt} treated participants and "
-        f"ratio cutoff {cutoff} has Type I error at most {alpha} for every common null proportion.",
-        [
-            "The arm counts are independent binomial samples.",
-            "The arm sizes and the cutoff are fixed before outcomes are observed.",
-        ],
-    )
-
-
-def run_likelihood_ratio(nc: int, nt: int, cutoff: Fraction, alpha: Fraction) -> dict:
-    from statclaim.asymptotic import likelihood_ratio_weights, table_certificate
-
-    report = _certified(likelihood_ratio_report(nc, nt, cutoff, alpha))
-    if (
-        report.get("verification", {}).get("stage") == "proof"
-        and table_certificate(likelihood_ratio_weights(nc, nt, cutoff), alpha) is None
-    ):
-        return _unmet(
-            report,
-            "typeI_target",
-            "likelihood_ratio_bound_unproved",
-            f"The interval check did not establish the requested ceiling {alpha}.",
-        )
-    return report
-
-
-def pearson_report(nc: int, nt: int, cutoff: Fraction, alpha: Fraction, *, corrected: bool) -> dict:
-    rule = "Pearson's test with Yates's correction" if corrected else "Uncorrected Pearson test"
-    return planning_report(
-        "design",
-        f"{rule} with {nc} controls, {nt} treated participants and squared cutoff {cutoff} "
-        f"has Type I error at most {alpha} for every common null proportion.",
-        [
-            "The arm counts are independent binomial samples.",
-            "The arm sizes and the cutoff are fixed before outcomes are observed.",
-        ],
-    )
-
-
-def run_pearson(nc: int, nt: int, cutoff: Fraction, alpha: Fraction, *, corrected: bool) -> dict:
-    from statclaim.asymptotic import pearson_weights, table_certificate
-
-    report = _certified(pearson_report(nc, nt, cutoff, alpha, corrected=corrected))
-    if (
-        report.get("verification", {}).get("stage") == "proof"
-        and table_certificate(pearson_weights(nc, nt, cutoff, corrected), alpha) is None
-    ):
-        return _unmet(
-            report,
-            "typeI_target",
-            "pearson_bound_unproved",
-            f"The interval check did not establish the requested ceiling {alpha}.",
-        )
-    return report
-
-
-def one_sample_score_report(
-    n: int, rate: Fraction, cutoff: Fraction, alpha: Fraction, *, estimated: bool = False
-) -> dict:
-    rule = "Wald" if estimated else "score"
-    return planning_report(
-        "design",
-        f"Two-sided binomial {rule} test with {n} responses and squared cutoff {cutoff} "
-        f"has Type I error at most {alpha} when the response probability is {rate}.",
-        [
-            "Responses are independent with one common response rate.",
-            "The sample size, null rate and level were fixed before outcomes were observed.",
-        ],
-    )
-
-
-def run_one_sample_score(
-    n: int, rate: Fraction, cutoff: Fraction, alpha: Fraction, *, estimated: bool = False
-) -> dict:
-    return _certified(one_sample_score_report(n, rate, cutoff, alpha, estimated=estimated))
-
-
-def one_sample_two_sided_report(n: int, rate: Fraction, alpha: Fraction) -> dict:
-    return planning_report(
-        "design",
-        f"Two-sided exact binomial test with {n} responses has Type I error at most {alpha} "
-        f"when the response probability is {rate}.",
-        [
-            "Responses are independent with one common response rate.",
-            "The sample size, null rate and level were fixed before outcomes were observed.",
-        ],
-    )
-
-
-def run_one_sample_two_sided(n: int, rate: Fraction, alpha: Fraction) -> dict:
-    return _certified(one_sample_two_sided_report(n, rate, alpha))
-
-
-def mcnemar_asymptotic_report(n: int, cutoff: Fraction, alpha: Fraction) -> dict:
-    return planning_report(
-        "design",
-        f"Uncorrected two-sided McNemar test with {n} matched pairs and squared cutoff "
-        f"{cutoff} has Type I error at most {alpha} for every discordance probability.",
-        list(matched_assumptions()),
-    )
-
-
-def farrington_manning_report(
-    nc: int, nt: int, margin: Fraction, cutoff: Fraction, alpha: Fraction
-) -> dict:
-    return planning_report(
-        "design",
-        f"One-sided Farrington–Manning test with {nc} controls, {nt} treated participants and "
-        f"squared cutoff {cutoff} has Type I error at most {alpha} whenever "
-        f"p_treatment - p_control <= {margin}.",
-        [
-            "The arm counts are independent binomial samples.",
-            "The arm sizes and the cutoff are fixed before outcomes are observed.",
-        ],
-    )
-
-
-def run_mcnemar_asymptotic(n: int, cutoff: Fraction, alpha: Fraction) -> dict:
-    from statclaim.asymptotic import mcnemar_certificate
-
-    report = _certified(mcnemar_asymptotic_report(n, cutoff, alpha))
-    if (
-        report.get("verification", {}).get("stage") == "proof"
-        and mcnemar_certificate(n, cutoff, alpha) is None
-    ):
-        return _unmet(
-            report,
-            "typeI_target",
-            "mcnemar_bound_unproved",
-            f"The interval check did not establish the requested ceiling {alpha}.",
-        )
-    return report
-
-
-def run_farrington_manning(
-    nc: int, nt: int, margin: Fraction, cutoff: Fraction, alpha: Fraction
-) -> dict:
-    from statclaim.asymptotic import fm_certificate
-
-    report = _certified(farrington_manning_report(nc, nt, margin, cutoff, alpha))
-    if (
-        report.get("verification", {}).get("stage") == "proof"
-        and fm_certificate(nc, nt, margin, cutoff, alpha) is None
-    ):
-        return _unmet(
-            report,
-            "typeI_target",
-            "farrington_manning_bound_unproved",
-            f"The interval check did not establish the requested ceiling {alpha}.",
-        )
+            return unmet(report, "typeI_target", "score_bound_unproved", message)
+        return unmet(report, "typeI_target", "wald_bound_unproved", message)
     return report
 
 
@@ -906,7 +749,7 @@ def run_margin(test: MarginTest, *, verify: bool, project: Path, output, timeout
     if not verify:
         return report
     if test.has_target and not calculation["typeI_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "typeI_target",
             "typeI_target_not_established",
@@ -914,7 +757,7 @@ def run_margin(test: MarginTest, *, verify: bool, project: Path, output, timeout
             f"{test.maximum_typeI}. The test is built to have error at most alpha only.",
         )
     if test.has_target and not calculation["power_target_met"]:
-        return _unmet(
+        return unmet(
             report,
             "power_target",
             "power_target_not_met",
@@ -922,7 +765,7 @@ def run_margin(test: MarginTest, *, verify: bool, project: Path, output, timeout
             f"{test.minimum_power} at the planning point. No evidence is issued for the "
             "combined planning claim.",
         )
-    return _certified(report)
+    return certified(report)
 
 
 def run_margin_search(
@@ -969,7 +812,7 @@ def run_margin_search(
     }
     report["decision"] = "no_feasible_candidate"
     if verify:
-        _unmet(
+        unmet(
             report,
             "search_exhausted",
             "no_feasible_candidate",
@@ -1010,7 +853,7 @@ def run_randomisation(test, *, stopping: str, project: Path, output, timeout: fl
     """Have Lean check the randomisation test's error bound for the declared assignment."""
     report = randomisation_report(test, stopping=stopping)
     if stopping != "fixed":
-        return _unmet(
+        return unmet(
             report,
             "sampling_scope",
             "sampling_scope",
@@ -1018,7 +861,7 @@ def run_randomisation(test, *, stopping: str, project: Path, output, timeout: fl
             "fixed set of units no longer describe the design. This is not evidence of "
             "inflated error.",
         )
-    report = _certified(report)
+    report = certified(report)
     if report["status"] == "verified":
         report["limitations"] = [
             "The randomisation and who is analysed are declared by the file; how the p-value "
@@ -1057,14 +900,14 @@ def run_association(test, *, stopping: str, project: Path, output, timeout: floa
 
     report = association_report(test, stopping=stopping)
     if stopping != "fixed":
-        return _unmet(
+        return unmet(
             report,
             "sampling_scope",
             "sampling_scope",
             "Data-dependent stopping changes the sampling law of the table. This is not "
             "evidence of inflated error.",
         )
-    report = _certified(report)
+    report = certified(report)
     if report["status"] == "verified":
         report["limitations"] = [NOT_CAUSAL]
     return report
@@ -1097,14 +940,14 @@ def run_association_result(
     if not verify:
         return report
     if stopping != "fixed":
-        return _unmet(
+        return unmet(
             report,
             "sampling_scope",
             "sampling_scope",
             "Data-dependent stopping changes the sampling law of the table. This is not "
             "evidence of inflated error.",
         )
-    report = _certified(report)
+    report = certified(report)
     report["limitations"] = [NOT_CAUSAL]
     return report
 
@@ -1137,7 +980,7 @@ def run_effect_interval(interval, *, verify: bool, project: Path, output, timeou
     report["decision"] = "interval_reported"
     if not verify:
         return report
-    report = _certified(report)
+    report = certified(report)
     report["limitations"] = [NOT_CAUSAL]
     return report
 
@@ -1195,14 +1038,14 @@ def run_matched(subject, *, verify: bool, stopping: str, project: Path, output, 
     if not verify:
         return report
     if stopping != "fixed":
-        return _unmet(
+        return unmet(
             report,
             "sampling_scope",
             "sampling_scope",
             "Data-dependent stopping changes the law of the pairs. This is not evidence of "
             "inflated error.",
         )
-    report = _certified(report)
+    report = certified(report)
     report["limitations"] = [NOT_CAUSAL]
     return report
 
@@ -1267,7 +1110,7 @@ def run_incidence(subject, *, verify: bool, stopping: str, project: Path, output
     if not verify:
         return report
     if stopping != "fixed":
-        return _unmet(
+        return unmet(
             report,
             "sampling_scope",
             "sampling_scope",
@@ -1275,7 +1118,7 @@ def run_incidence(subject, *, verify: bool, stopping: str, project: Path, output
             "inflated error.",
         )
     limitations = report.get("limitations")
-    report = _certified(report)
+    report = certified(report)
     if limitations:
         report["limitations"] = limitations
     return report

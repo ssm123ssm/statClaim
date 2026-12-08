@@ -62,7 +62,7 @@ def test_same_model_different_null_is_rejected_before_execution(
         pytest.fail("a hypothesis mismatch must not execute calculations, processes, or Lean")
 
     monkeypatch.setattr(subprocess, "Popen", forbidden)
-    monkeypatch.setattr("statclaim.language_runner.verify_design_only", forbidden)
+    monkeypatch.setattr("statclaim.proved.fisher.verify_design_only", forbidden)
     monkeypatch.setattr("statclaim.language_runner.test_design", forbidden)
     text = replace_null(f"{constructor}(model=study, value={value})")
     for fast in (True, False):

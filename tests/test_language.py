@@ -180,7 +180,7 @@ def test_family_type_and_contract_diagnostics(before, after, code):
 
 def test_entire_file_is_checked_before_backend_or_artifact_writes(monkeypatch, tmp_path):
     monkeypatch.setattr(
-        "statclaim.language_runner.verify_design_only",
+        "statclaim.proved.fisher.verify_design_only",
         lambda *a, **k: pytest.fail("backend must not run"),
     )
     report = check_source(
@@ -200,7 +200,7 @@ def test_known_obligations_have_source_locations_without_backend(
     name, code, line, monkeypatch, tmp_path
 ):
     monkeypatch.setattr(
-        "statclaim.language_runner.verify_design_only", lambda *a, **k: pytest.fail("backend")
+        "statclaim.proved.fisher.verify_design_only", lambda *a, **k: pytest.fail("backend")
     )
     monkeypatch.setattr(
         "statclaim.language_runner.verify_family", lambda *a, **k: pytest.fail("backend")
@@ -217,7 +217,7 @@ def test_known_obligations_have_source_locations_without_backend(
 
 def test_fast_mode_displays_planned_claim_and_writes_nothing(monkeypatch):
     monkeypatch.setattr(
-        "statclaim.language_runner.verify_design_only", lambda *a, **k: pytest.fail("backend")
+        "statclaim.proved.fisher.verify_design_only", lambda *a, **k: pytest.fail("backend")
     )
     report = check_source(source(), project=ROOT, elaborate_only=True)
     assert report["status"] == "elaborated"

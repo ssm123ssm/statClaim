@@ -41,10 +41,10 @@ def forbid_editor_execution(monkeypatch, request):
         "check_source",
         "test_design",
         "verify_design",
-        "verify_design_only",
         "verify_family",
     ):
         monkeypatch.setattr(f"statclaim.language_runner.{name}", forbidden)
+    monkeypatch.setattr("statclaim.proved.fisher.verify_design_only", forbidden)
     monkeypatch.setattr("statclaim.report.fisher_exact", forbidden)
 
 

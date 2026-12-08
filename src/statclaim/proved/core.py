@@ -80,6 +80,11 @@ class ProvedMethod:
         return f"{data}.{name}"
 
 
+def level(alpha: object) -> str:
+    """A level as the studio writes it: the fraction and its percentage."""
+    return f"{alpha} ({float(alpha) * 100:.3g}%)"  # type: ignore[arg-type]
+
+
 def read(record: object, path: str) -> object:
     """The field a dotted path names in a canonical record."""
     for part in path.split("."):

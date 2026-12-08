@@ -39,8 +39,9 @@ def forbid_execution(monkeypatch):
         pytest.fail("compilation must not calculate, invoke processes, or verify")
 
     monkeypatch.setattr(subprocess, "Popen", forbidden)
-    for operation in ("test_design", "verify_design", "verify_design_only", "verify_family"):
+    for operation in ("test_design", "verify_design", "verify_family"):
         monkeypatch.setattr(f"statclaim.language_runner.{operation}", forbidden)
+    monkeypatch.setattr("statclaim.proved.fisher.verify_design_only", forbidden)
     monkeypatch.setattr("statclaim.fisher.fisher_exact", forbidden)
 
 

@@ -42,7 +42,7 @@ def codes_in_source() -> set[str]:
                     and isinstance(first.value, str)
                 ):
                     found.add(first.value)
-                if name == "_unmet" and len(node.args) >= 3:
+                if name in ("_unmet", "unmet") and len(node.args) >= 3:
                     found.add(node.args[2].value)
                 found |= {
                     k.value.value

@@ -4,35 +4,23 @@ import re
 from fractions import Fraction
 from pathlib import Path
 
-from statclaim.asymptotic import (
-    fm_regions,
-    fm_witness,
-    mcnemar_witness,
-    one_sample_score_probability,
-    table_witness,
-)
 from statclaim.language_compiler import compile_source
 from statclaim.language_printer import program_source
 from statclaim.language_syntax import Source
 from statclaim.lean_translation import data
 from statclaim.lean_translation.table import TABLE, NotInLean
-from statclaim.wald import PROPORTION_Z_TESTS, find_certificate, find_counterexample
+from statclaim.proved import by_key, code, hook, methods
 
 KIND = "statclaim_program_certificate"
 TRANSLATION_VERSION = 3
 NAMESPACE = "StatClaimProgram"
 LABEL = "program"
+# The tests whose fixed-sample Type I claims a counterexample can refute: their methods
+# propose one.
 COUNTEREXAMPLE_KEYS = {
-    test: f"{test.removesuffix('_test')}_counterexamples"
-    for test in (
-        *PROPORTION_Z_TESTS,
-        "mcnemar_asymptotic",
-        "farrington_manning",
-        "binomial_score_test",
-        "binomial_wald_test",
-        "pearson_test",
-        "likelihood_ratio_test",
-    )
+    method.key: f"{method.key.removesuffix('_test')}_counterexamples"
+    for method in methods()
+    if hook(method, "counterexample") is not None
 }
 
 AUDIT = """
@@ -81,30 +69,7 @@ def witness_inputs(canonical: dict) -> dict[str, dict[str, dict[str, str]]]:
         test = subject.get("test")
         if test not in COUNTEREXAMPLE_KEYS or not is_fixed_typeI(claim, test):
             continue
-        if test == "mcnemar_asymptotic":
-            witness = mcnemar_witness(*data.mcnemar_parameters(subject))
-        elif test == "farrington_manning":
-            witness = fm_witness(*data.fm_parameters(subject))
-        elif test in ("pearson_test", "likelihood_ratio_test") or data.unbalanced_wald(subject):
-            witness = table_witness(*data.table_parameters(subject))
-        elif test in ("binomial_score_test", "binomial_wald_test"):
-            reference = Fraction(subject["null_rate"])
-            risk = one_sample_score_probability(
-                subject["model"]["n"],
-                reference,
-                Fraction(subject["squared_cutoff"]),
-                estimated=test == "binomial_wald_test",
-            )
-            witness = (reference, risk) if risk > Fraction(subject["alpha"]) else None
-        else:
-            n = subject["design"]["model"]["n_control"]
-            cutoff, alpha = Fraction(subject["squared_cutoff"]), Fraction(subject["alpha"])
-            pooled = test == "score_test"
-            witness = (
-                find_counterexample(n, cutoff, alpha, pooled=pooled)
-                if find_certificate(n, cutoff, alpha, pooled=pooled) is None
-                else None
-            )
+        witness = code(by_key()[test]).counterexample(subject)
         if witness is not None:
             rate, risk = witness
             witnesses.setdefault(COUNTEREXAMPLE_KEYS[test], {})[str(index)] = {
@@ -320,17 +285,12 @@ def counterexamples(inputs: dict) -> list[dict]:
             continue
         claim = request["claim"]
         subject = claim["subject"]
+        method = by_key()[subject["test"]]
         test = subject["test"].removesuffix("_test")
         alpha = subject["alpha"]
-        location = f"common p = {witness['p']}"
-        lower_bound = test == "farrington_manning"
-        if test == "mcnemar_asymptotic":
-            location = f"discordance probability q = {witness['p']}"
-        elif test in ("binomial_score", "binomial_wald"):
-            location = f"null response rate p = {witness['p']}"
-        elif lower_bound:
-            treatment = Fraction(witness["p"]) + Fraction(subject["null"]["value"])
-            location = f"p_control = {witness['p']} and p_treatment = {treatment}"
+        at = hook(method, "witness_at")
+        location = at(witness["p"], subject) if at else f"common p = {witness['p']}"
+        lower_bound = hook(method, "LOWER_BOUND") is True
         amount = "a lower bound on Type I error is" if lower_bound else "the exact Type I error is"
         found.append(
             {
@@ -355,10 +315,10 @@ def refutation_theorem(refutation: dict, subject: dict | None = None) -> str:
         data.rational(Fraction(refutation["p"])),
         data.rational(Fraction(refutation["typeI_error"])),
     ]
-    if name.startswith("farrington_manning_"):
-        assert subject is not None
-        _, inner = fm_regions(*data.fm_parameters(subject)[:-1])
-        witness.append(data.fm_region(inner))
+    if subject is not None:
+        # A method may need more than the rate and the risk, such as a region to read.
+        extra = hook(by_key()[subject["test"]], "refutation")
+        witness += extra(subject) if extra else []
     return (
         f"theorem {name} : ¬ program.Claim {index} :=\n"
         f"  {data.SEMANTICS}.Program.refuted_by program {index} ⟨{', '.join(witness)}⟩"

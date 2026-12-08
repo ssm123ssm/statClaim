@@ -5,16 +5,19 @@ order of `StatClaim/Methods/Registry.lean`, which `scripts/update_lean_methods.p
 from the entries; adding a method is one file here and its name in `NAMES`. Shared modules
 find a value's method with `of` and call its code; none of them names a method.
 
-A method's file defines:
-    METHOD                    its entry (`core.ProvedMethod`): data only, which the
-                              independent checker reads with its own code
-    sampling, premises        in the entry: what the compiler says about early stopping,
-                              and the method's own premises beyond its family's
-    describe(subject)         its report before it runs
-    run(subject)              its report once run
-    lean(label, record)       its test as Lean data
-    reading(value)            how the studio reads it
-    title(value)              its name in the studio
+A method's file defines its entry, `METHOD` (`core.ProvedMethod`): data only, which the
+independent checker reads with its own code. Its code, which shared modules call through
+`hook`, may define:
+    describe(test, request)        its report before it runs
+    run(test, request, options)    its report once run (options: project, output, timeout)
+    reading(test)                  how the studio reads it
+    lean(label, record)            its test as Lean data
+    hint(record)                   a hint for Lean's fixed-sample Type I check
+    exact_member(record)           whether a combination reads it as an exact member
+    counterexample(record)         a rate and risk that refute its Type I claim
+    witness_at(p, record)          where that witness lies, in words
+    refutation(record)             more Lean data the refutation reads
+    LOWER_BOUND                    True when the witness's risk is a lower bound
 
 The entry's family names the premises it shares with other methods: two_arm, one_arm,
 two_stage, matched, rate, association or randomisation.
@@ -26,10 +29,11 @@ files build on.
 import importlib
 from functools import cache
 from types import ModuleType
+from typing import Any
 
 from statclaim.proved.core import Premise, ProvedMethod, Rule
 
-__all__ = ["NAMES", "Premise", "ProvedMethod", "Rule", "by_key", "code", "methods", "of"]
+__all__ = ["NAMES", "Premise", "ProvedMethod", "Rule", "by_key", "code", "hook", "methods", "of"]
 
 NAMES = (
     "fisher",
@@ -82,6 +86,11 @@ def _bindings() -> dict[str, ProvedMethod]:
 def code(method: ProvedMethod) -> ModuleType:
     """The file that holds the method's code."""
     return _codes()[method.key]
+
+
+def hook(method: ProvedMethod | None, name: str) -> Any:
+    """The method's code of that name, or None when there is no method or it defines none."""
+    return None if method is None else getattr(code(method), name, None)
 
 
 def of(value: object) -> ProvedMethod | None:

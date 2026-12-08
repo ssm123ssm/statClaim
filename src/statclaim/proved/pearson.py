@@ -1,6 +1,10 @@
 """Pearson's chi-square test of equal proportions, with or without Yates' correction."""
 
-from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule
+from fractions import Fraction
+
+from statclaim.asymptotic import pearson_weights, table_certificate, table_witness
+from statclaim.proved.core import BINOMIAL_ARMS, Premise, ProvedMethod, Rule, level
+from statclaim.report import certified, planning_report, unmet
 
 METHOD = ProvedMethod(
     "pearson_test",
@@ -51,3 +55,76 @@ METHOD = ProvedMethod(
         ),
     },
 )
+
+
+def report(nc: int, nt: int, cutoff: Fraction, alpha: Fraction, *, corrected: bool) -> dict:
+    rule = "Pearson's test with Yates's correction" if corrected else "Uncorrected Pearson test"
+    return planning_report(
+        "design",
+        f"{rule} with {nc} controls, {nt} treated participants and squared cutoff {cutoff} "
+        f"has Type I error at most {alpha} for every common null proportion.",
+        [
+            "The arm counts are independent binomial samples.",
+            "The arm sizes and the cutoff are fixed before outcomes are observed.",
+        ],
+    )
+
+
+def describe(test, request) -> dict:
+    model = test.plan.model
+    corrected = test.correction == "yates"
+    return report(
+        model.n_control, model.n_treatment, test.squared_cutoff, test.alpha, corrected=corrected
+    )
+
+
+def run(test, request, options: dict) -> dict:
+    model = test.plan.model
+    corrected = test.correction == "yates"
+    result = certified(describe(test, request))
+    weights = pearson_weights(model.n_control, model.n_treatment, test.squared_cutoff, corrected)
+    if (
+        result.get("verification", {}).get("stage") == "proof"
+        and table_certificate(weights, test.alpha) is None
+    ):
+        return unmet(
+            result,
+            "typeI_target",
+            "pearson_bound_unproved",
+            f"The interval check did not establish the requested ceiling {test.alpha}.",
+        )
+    return result
+
+
+def reading(test) -> str:
+    title = "Pearson test with Yates correction" if test.correction == "yates" else "Pearson test"
+    return f"{title} of {test.hypothesis.statement}, at level {level(test.alpha)}"
+
+
+def table(record: dict) -> tuple[tuple[int, ...], Fraction]:
+    model = record["design"]["model"]
+    cutoff, corrected = Fraction(record["squared_cutoff"]), record["correction"] == "yates"
+    weights = pearson_weights(model["n_control"], model["n_treatment"], cutoff, corrected)
+    return weights, Fraction(record["alpha"])
+
+
+def lean(label: str, record: dict) -> str:
+    from statclaim.lean_translation import data
+
+    record = data.fields(
+        record, data.ANALYSIS | {"squared_cutoff", "correction"}, "A Pearson analysis"
+    )
+    cutoff = data.exact(record["squared_cutoff"], "A squared cutoff")
+    corrected = data.boolean(record["correction"] == "yates")
+    parts = (data.design(record["design"]), data.null(record["null"]), data.level(record["alpha"]))
+    return data.lean_test(label, METHOD.key, *parts, corrected, cutoff)
+
+
+def hint(record: dict) -> str | None:
+    from statclaim.lean_translation import data
+
+    return str(list(table_certificate(*table(record)) or ())) if data.fixed(record) else None
+
+
+def counterexample(record: dict) -> tuple[Fraction, Fraction] | None:
+    return table_witness(*table(record))
