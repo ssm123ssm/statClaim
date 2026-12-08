@@ -3,7 +3,7 @@ module
 public import StatClaim.Semantics.Exact
 public import StatClaim.Modules.OneSampleBinomial
 public import StatClaim.Modules.TwoStageBinomial
-public import StatClaim.Computation
+public import StatClaim.Modules.FisherComputation
 
 /-!
 Kernel checks for the values and decisions reported for exact observations.

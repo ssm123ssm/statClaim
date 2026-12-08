@@ -1,9 +1,9 @@
 module
 
 public import StatClaim.Modules.Fisher
-public import StatClaim.Computation
+public import StatClaim.Modules.FisherComputation
 public import StatClaim.Core.Policy
-public import StatClaim.ProductBinomial
+public import StatClaim.Foundations.ProductBinomial
 
 /-!
 Exact power of the fixed-sample Fisher analysis at one declared pair of

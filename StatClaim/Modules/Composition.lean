@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Core.Objects
-public import StatClaim.Design
+public import StatClaim.Foundations.Design
 
 /-!
 Combining error bounds that are assumed, not proved here.

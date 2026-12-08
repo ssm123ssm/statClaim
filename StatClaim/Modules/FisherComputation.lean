@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Fisher
+public import StatClaim.Modules.FisherRegion
 
 /-!
 Per-result checking bridge. Integer arithmetic is evaluated by Lean's kernel

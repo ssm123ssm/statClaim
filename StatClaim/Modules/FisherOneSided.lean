@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Modules.FisherPower
-public import StatClaim.BinomialMonotone
+public import StatClaim.Foundations.BinomialMonotone
 
 /-!
 The one-sided Fisher exact test for two arms: reject when the control arm has

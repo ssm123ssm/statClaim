@@ -1,4 +1,4 @@
-import StatClaim.WaldBound
+import StatClaim.Modules.WaldBound
 
 /-!
 An upper bound for the standard two-sided 5% unpooled Wald rule with 20

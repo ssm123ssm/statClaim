@@ -1,6 +1,8 @@
 module
 
-public import StatClaim.Fisher
+public import StatClaim.Foundations.BinomialModel
+public import Mathlib.Probability.Distributions.Binomial
+public import Mathlib.MeasureTheory.Measure.Prod
 
 /-!
 Two independent binomial counts with separately chosen success probabilities.
@@ -15,6 +17,11 @@ Nothing here asserts that real observations follow this law.
 namespace StatClaim
 
 open MeasureTheory
+
+/-- The finite-model binomial formula agrees with Mathlib's binomial measure. -/
+theorem binomialMass_eq_mathlib (n k : ℕ) (p : unitInterval) :
+    binomialMass n (p : ℝ) k = (ProbabilityTheory.binomial n p).real {k} := by
+  exact (ProbabilityTheory.binomial_real_singleton n k p).symm
 
 /-- Independent binomial counts; the two success probabilities may differ. -/
 noncomputable def productBinomial (n m : ℕ) (p q : unitInterval) : Measure (ℕ × ℕ) :=

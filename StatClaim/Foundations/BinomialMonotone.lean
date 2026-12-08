@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.ProductBinomial
+public import StatClaim.Foundations.ProductBinomial
 
 /-!
 Binomial probabilities of upper sets do not decrease as the success probability

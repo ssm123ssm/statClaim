@@ -40,7 +40,11 @@ from `src/statclaim/language/registry.py`, not arbitrary Python or `.stat` files
 - `derivations.py`, `derivation_checker.py`, `contract_reports.py`: why a
   contract passed, an independent check of that, and the study report. The checker
   imports only data from the rest of StatClaim, never a function.
-- `StatClaim/`: Lean definitions, theorems and composition rules.
+- `StatClaim/`: Lean definitions, theorems and composition rules, in layers that
+  import only the layers below them (`scripts/check_lean_layers.py`):
+  `Foundations/` (distributions, finite p-values, grids and bounds; Mathlib only),
+  `Core/` (objects), `Modules/` (the mathematics of each method), `Interface/`,
+  `Generated/` and `Semantics/`.
   `StatClaim/Interface/` holds the objects the semantics is stated in: abstract
   two-arm and observational models, tests seen from outside and their level
   premises, and families over joint studies. `StatClaim/Generated/Methods.lean` is

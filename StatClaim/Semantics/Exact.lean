@@ -505,7 +505,7 @@ end OneSided
 
 namespace Margin
 
-open DifferenceTest
+open DifferenceTest Grid
 
 structure Input where
   sizes : FixedSampleDesign

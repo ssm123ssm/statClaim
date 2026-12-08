@@ -1,7 +1,7 @@
 module
 
-public import StatClaim.Design
-public import StatClaim.FinitePValue
+public import StatClaim.Foundations.Design
+public import StatClaim.Foundations.FinitePValue
 public import Mathlib.Algebra.BigOperators.Field
 public import Mathlib.Data.Nat.Choose.Vandermonde
 

@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.BinomialMonotone
+public import StatClaim.Foundations.BinomialMonotone
 
 /-! Two-sided score and Wald statistics for a fixed reference rate in a binomial sample. -/
 

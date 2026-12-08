@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Modules.BinomialPower
-public import StatClaim.Modules.PolynomialBound
+public import StatClaim.Foundations.PolynomialBound
 
 /-! Finite-sample certificates for the two-sided, uncorrected McNemar chi-square rule. -/
 

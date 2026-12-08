@@ -1,6 +1,7 @@
 module
 
-public import StatClaim.Modules.BinomialPolynomial
+public import StatClaim.Foundations.BinomialPolynomial
+public import StatClaim.Modules.TwoArmBinomial
 
 /-! Pearson's two-by-two rule with fixed binomial arm sizes, optionally with Yates's
 continuity correction. Pooling by the total number of successes gives an exact

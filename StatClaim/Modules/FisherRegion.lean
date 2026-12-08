@@ -1,8 +1,6 @@
 module
 
-public import StatClaim.BinomialModel
-public import Mathlib.Probability.Distributions.Binomial
-public import Mathlib.MeasureTheory.Measure.Prod
+public import StatClaim.Foundations.ProductBinomial
 
 /-!
 Connect the finite model to Mathlib's probability measures: the null law is the
@@ -37,11 +35,6 @@ def fisherRejectionRegion (nControl nTreatment : ℕ) : Finset (ℕ × ℕ) :=
 def fisherRejectionRegionAt (nControl nTreatment : ℕ) (alpha : ℚ) : Finset (ℕ × ℕ) :=
   (binomialCountSupport nControl nTreatment).filter (fun counts =>
     hypergeometricPValue nControl nTreatment (counts.1 + counts.2) counts.1 ≤ alpha)
-
-/-- The finite-model binomial formula agrees with Mathlib's binomial measure. -/
-theorem binomialMass_eq_mathlib (n k : ℕ) (p : unitInterval) :
-    binomialMass n (p : ℝ) k = (ProbabilityTheory.binomial n p).real {k} := by
-  exact (ProbabilityTheory.binomial_real_singleton n k p).symm
 
 theorem fisherNullLaw_real_singleton (nControl nTreatment : ℕ) (p : unitInterval)
     (counts : ℕ × ℕ) :

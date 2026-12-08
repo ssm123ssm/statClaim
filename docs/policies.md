@@ -57,7 +57,7 @@ Current limits, stated plainly:
 test. Its Type I bound is checked at the reference rate and holds for every
 smaller rate.
 
-Both composite-null results rest on `StatClaim/BinomialMonotone.lean`: the
+Both composite-null results rest on `StatClaim/Foundations/BinomialMonotone.lean`: the
 probability of an upper set of counts does not decrease as the rate increases.
 
 ## Confidence intervals

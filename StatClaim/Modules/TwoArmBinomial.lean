@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Core.Objects
-public import StatClaim.Fisher
+public import StatClaim.Modules.FisherRegion
 
 /-!
 The first reusable model family: independent binomial counts, with distinct

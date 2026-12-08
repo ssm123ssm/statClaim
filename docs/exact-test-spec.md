@@ -52,7 +52,7 @@ q(k) = w(k) / D
 
 `D` is positive for valid observations. Vandermonde's identity gives
 `sum_k w(k) = D`, so these conditional masses sum to one. These facts are checked
-in `StatClaim/Hypergeometric.lean`. `StatClaim/BinomialModel.lean` proves that
+in `StatClaim/Foundations/Hypergeometric.lean`. `StatClaim/Foundations/BinomialModel.lean` proves that
 these masses give the finite conditional probabilities whenever the pooled total
 has positive probability.
 
@@ -103,7 +103,7 @@ or establish that the sampling assumptions hold for the study.
 
 ## Lean proofs completed
 
-`StatClaim/FinitePValue.lean` defines `probabilityOrderedPValue` on a finite
+`StatClaim/Foundations/FinitePValue.lean` defines `probabilityOrderedPValue` on a finite
 support with rational masses and proves
 `StatClaim.probabilityOrdered_rejection_mass_le`:
 
@@ -118,18 +118,18 @@ with maximum mass, observes that every rejected outcome is counted in its
 p-value, and bounds the rejected mass by that p-value. An empty rejection set is
 handled separately. No proof placeholders or additional project axioms are used.
 
-`StatClaim/Hypergeometric.lean` specializes the generic theorem to the conditional
+`StatClaim/Foundations/Hypergeometric.lean` specializes the generic theorem to the conditional
 weights, proves their normalization, and proves that rational probability
 ordering equals integer weight ordering. The latter gives the exact integer
 ratio specified above, with the same inclusive support bounds as the executable.
 
-`StatClaim/BinomialModel.lean` defines the independent-binomial joint masses,
+`StatClaim/Foundations/BinomialModel.lean` defines the independent-binomial joint masses,
 proves their normalization, and partitions every feasible pair of observed counts
 by its pooled total. It proves that each joint mass factors into a pooled
 binomial mass and the rational hypergeometric mass. Summing the conditional bounds
 therefore gives the uniform unconditional bound.
 
-`StatClaim/Fisher.lean` connects those finite masses to Mathlib's product of
+`StatClaim/Modules/FisherRegion.lean` connects those finite masses to Mathlib's product of
 binomial probability measures. Its generalized theorem, `StatClaim.fisher_typeI_error_le_alpha`,
 states that the probability of the Lean-defined rejection region at a nonnegative
 rational `alpha` is at most that `alpha`, for all arm sizes and all common real probabilities in the closed unit
@@ -141,7 +141,7 @@ unconditional bound. It consequently includes `p = 0` and `p = 1` directly,
 without defining conditional probabilities for impossible totals. A separate
 conditional-probability formula requires a positive-probability pooled total.
 
-`StatClaim/Computation.lean` proves an efficient factorial-based integer formula
+`StatClaim/Modules/FisherComputation.lean` proves an efficient factorial-based integer formula
 equal to the formal weights. For a proposed rational result, a checked natural
 cross-product equality proves equality to the formal p-value. `verify` uses
 `decide +kernel` for those integer checks and instantiates the model theorem for

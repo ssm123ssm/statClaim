@@ -1,8 +1,8 @@
 module
 
 public import StatClaim.Core.Policy
-public import StatClaim.ProductBinomial
-public import StatClaim.BinomialMonotone
+public import StatClaim.Foundations.ProductBinomial
+public import StatClaim.Foundations.BinomialMonotone
 
 /-!
 A single-arm, two-stage binomial design with an interim futility stop. The

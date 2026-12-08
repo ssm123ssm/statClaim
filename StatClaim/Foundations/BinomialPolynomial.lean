@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Modules.PolynomialBound
+public import StatClaim.Foundations.PolynomialBound
 
 /-! Combine binomial tables with the same total successes into a null probability polynomial. -/
 
@@ -8,7 +8,7 @@ public import StatClaim.Modules.PolynomialBound
 
 set_option autoImplicit false
 
-namespace StatClaim.Modules.BinomialPolynomial
+namespace StatClaim.BinomialPolynomial
 
 open MeasureTheory
 
@@ -75,4 +75,4 @@ theorem probability (sizes : FixedSampleDesign) (rejects : ℕ → ℕ → Prop)
     simp only [ite_eq_right member, tableWeight, ite_eq_right reject, Nat.cast_zero, zero_mul,
       zero_div]
 
-end StatClaim.Modules.BinomialPolynomial
+end StatClaim.BinomialPolynomial

@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Core.Policy
-public import StatClaim.BinomialMonotone
+public import StatClaim.Foundations.BinomialMonotone
 
 /-!
 The one-sided exact binomial test for a single arm: reject when the number of

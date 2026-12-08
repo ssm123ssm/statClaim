@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Design
+public import StatClaim.Foundations.Design
 public import StatClaim.Generated.Methods
 public import StatClaim.Interface.Premises
 

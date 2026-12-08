@@ -1,6 +1,7 @@
 module
 
-public import StatClaim.Modules.BinomialPolynomial
+public import StatClaim.Foundations.BinomialPolynomial
+public import StatClaim.Modules.TwoArmBinomial
 
 /-! The two-sided unpooled Wald rule for arbitrary fixed binomial arm sizes. -/
 

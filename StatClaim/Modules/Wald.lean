@@ -2,7 +2,8 @@ module
 
 public import Mathlib.Data.Rat.Floor
 public import StatClaim.Modules.DifferenceTest
-public import StatClaim.WaldBound
+public import StatClaim.Foundations.Horner
+public import StatClaim.Modules.WaldBound
 
 /-!
 Computable certificates for two-sided Wald and pooled score tests. The hint supplies
@@ -18,7 +19,8 @@ set_option autoImplicit false
 namespace StatClaim.Modules.Wald
 
 open MeasureTheory TwoArmBinomial
-open DifferenceTest (cellsOk lastOf cell_exists list_sum_range)
+open Grid (cellsOk lastOf cell_exists list_sum_range)
+open Horner (evaluate evaluate_eq)
 
 def weightScale : ℕ := 1024
 def terms : ℕ := 12
@@ -38,37 +40,6 @@ def scaledWeight (n a b adjustment total : ℕ) : ℕ :=
 
 def weights (n a b adjustment : ℕ) : List ℕ :=
   (List.range (2 * n + 1)).map (scaledWeight n a b adjustment)
-
-/-- Evaluate the homogeneous polynomial and return the complement power for the next step. -/
-def evaluate (high complement : ℕ) : List ℕ → ℕ × ℕ
-  | [] => (0, 1)
-  | weight :: rest =>
-      let (value, power) := evaluate high complement rest
-      (weight * power + high * value, complement * power)
-
-theorem evaluate_eq (high complement : ℕ) (ws : List ℕ) :
-    evaluate high complement ws =
-      (∑ t ∈ Finset.range ws.length,
-        (ws[t]?.getD 0) * high ^ t * complement ^ (ws.length - 1 - t),
-        complement ^ ws.length) := by
-  induction ws with
-  | nil => simp [evaluate]
-  | cons weight rest ih =>
-    rw [evaluate, ih]
-    simp only [List.length_cons, Finset.sum_range_succ', List.getElem?_cons_succ,
-      List.getElem?_cons_zero, Option.getD_some, pow_zero, mul_one,
-      Nat.sub_zero, Nat.sub_succ, pow_succ, Finset.mul_sum, Prod.mk.injEq]
-    constructor
-    · rw [add_comm (weight * complement ^ rest.length)]
-      congr 1
-      apply Finset.sum_congr rfl
-      intro t _
-      have hsub : ((rest.length + 1).pred - t).pred = rest.length.pred - t := by
-        simp only [Nat.pred_eq_sub_one]
-        omega
-      rw [hsub]
-      ring
-    · exact Nat.mul_comm _ _
 
 def cellNumerator (weights : List ℕ) (low high : ℕ) : ℕ :=
   (evaluate high (grid - low) weights).1

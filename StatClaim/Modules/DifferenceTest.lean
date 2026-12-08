@@ -1,7 +1,8 @@
 module
 
 public import StatClaim.Modules.FisherPower
-public import StatClaim.BinomialMonotone
+public import StatClaim.Foundations.BinomialMonotone
+public import StatClaim.Foundations.Grid
 
 /-!
 An exact test for a difference of two proportions with a margin, such as a
@@ -23,6 +24,7 @@ set_option autoImplicit false
 namespace StatClaim.Modules.DifferenceTest
 
 open MeasureTheory TwoArmBinomial
+open Grid (list_sum_range cellsOk lastOf cell_exists)
 
 /-- Reject when the treatment successes reach the threshold listed for the
 observed control successes. A missing entry never rejects. -/
@@ -79,13 +81,6 @@ theorem rejection_probability (nControl nTreatment : ℕ) (thresholds : List ℕ
 The treatment weights are computed once as a list. For each control count the
 rejected treatment counts form a tail of that list. -/
 
-theorem list_sum_range (f : ℕ → ℕ) :
-    ∀ n, ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
-  intro n
-  induction n with
-  | zero => simp
-  | succ n ih => simp [List.range_succ, Finset.sum_range_succ, ih]
-
 theorem tail_sum_range (f : ℕ → ℕ) (start : ℕ) :
     ∀ n, (((List.range n).map f).drop start).sum =
       ∑ i ∈ Finset.range n, if start ≤ i then f i else 0 := by
@@ -129,57 +124,6 @@ def cellCheck (nControl nTreatment : ℕ) (thresholds : List ℕ) (grid shiftPos
     decide (thresholdNumerator nControl nTreatment low grid
         (min grid (high + shiftPos - shiftNeg)) grid thresholds * boundDen ≤
       boundNum * rejectionDenominator nControl nTreatment grid grid)
-
-/-- Consecutive cells, each passing the check. -/
-def cellsOk (check : ℕ → ℕ → Bool) : ℕ → List ℕ → Bool
-  | _, [] => true
-  | low, high :: rest => check low high && cellsOk check high rest
-
-def lastOf : ℕ → List ℕ → ℕ
-  | low, [] => low
-  | _, high :: rest => lastOf high rest
-
-theorem lastOf_append : ∀ (first : List ℕ) (low : ℕ) (second : List ℕ),
-    lastOf low (first ++ second) = lastOf (lastOf low first) second := by
-  intro first
-  induction first with
-  | nil => intro low second; rfl
-  | cons high rest ih => intro low second; exact ih high second
-
-/-- Cells can be checked in pieces: a long list is the join of shorter ones. -/
-theorem cellsOk_append (check : ℕ → ℕ → Bool) : ∀ (first : List ℕ) (low middle : ℕ)
-    (second : List ℕ), lastOf low first = middle → cellsOk check low first = true →
-    cellsOk check middle second = true → cellsOk check low (first ++ second) = true := by
-  intro first
-  induction first with
-  | nil =>
-    intro low middle second reached _ ok
-    rw [← reached] at ok
-    exact ok
-  | cons high rest ih =>
-    intro low middle second reached ok_first ok_second
-    simp only [cellsOk, Bool.and_eq_true] at ok_first
-    simp only [List.cons_append, cellsOk, Bool.and_eq_true]
-    exact ⟨ok_first.1, ih high middle second reached ok_first.2 ok_second⟩
-
-/-- Any point between the first and last boundary lies in a checked cell. -/
-theorem cell_exists (check : ℕ → ℕ → Bool) (point : ℝ) :
-    ∀ (rest : List ℕ) (low : ℕ), rest ≠ [] → cellsOk check low rest = true →
-      (low : ℝ) ≤ point → point ≤ (lastOf low rest : ℝ) →
-      ∃ a b : ℕ, check a b = true ∧ (a : ℝ) ≤ point ∧ point ≤ (b : ℝ) := by
-  intro rest
-  induction rest with
-  | nil => intro low nonempty; exact absurd rfl nonempty
-  | cons high rest ih =>
-    intro low _ ok above below
-    simp only [cellsOk, Bool.and_eq_true] at ok
-    by_cases inside : point ≤ (high : ℝ)
-    · exact ⟨low, high, ok.1, above, inside⟩
-    · have nonempty : rest ≠ [] := by
-        intro empty
-        rw [empty] at below
-        exact inside below
-      exact ih high nonempty ok.2 (le_of_lt (not_le.mp inside)) below
 
 /-- Type I error over the whole null, from one checked list of cells. The margin
 is `(shiftPos - shiftNeg) / grid`, with one of the two shifts zero. -/

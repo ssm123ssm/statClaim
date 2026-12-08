@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Hypergeometric
+public import StatClaim.Foundations.Hypergeometric
 public import Mathlib.Basic.Real.Basic
 public import Mathlib.Data.Nat.Choose.Sum
 public import Mathlib.Tactic.FieldSimp

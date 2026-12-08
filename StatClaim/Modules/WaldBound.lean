@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.BinomialModel
+public import StatClaim.Foundations.BinomialModel
 public import Mathlib.Data.Nat.Sqrt
 public import Mathlib.Data.Rat.Cast.Lemmas
 public import Mathlib.Algebra.Order.Archimedean.Real.Basic

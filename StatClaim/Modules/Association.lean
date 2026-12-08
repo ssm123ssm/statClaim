@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Fisher
+public import StatClaim.Modules.FisherRegion
 public import StatClaim.Modules.BinomialInterval
 
 /-!

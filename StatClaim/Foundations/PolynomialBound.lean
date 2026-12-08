@@ -1,6 +1,8 @@
 module
 
-public import StatClaim.Modules.Wald
+public import StatClaim.Foundations.Grid
+public import StatClaim.Foundations.Horner
+public import StatClaim.Foundations.ProductBinomial
 
 /-! Uniform and pointwise checks for nonnegative homogeneous probability polynomials. -/
 
@@ -8,15 +10,15 @@ public import StatClaim.Modules.Wald
 
 set_option autoImplicit false
 
-namespace StatClaim.Modules.PolynomialBound
+namespace StatClaim.PolynomialBound
 
-open DifferenceTest (cellsOk lastOf cell_exists)
+open Grid (cellsOk lastOf cell_exists)
 
 def weights (n : ℕ) (coefficient : ℕ → ℕ) : List ℕ :=
   (List.range (n + 1)).map coefficient
 
 def numerator (coefficients : List ℕ) (high complement : ℕ) : ℕ :=
-  (Wald.evaluate high complement coefficients).1
+  (Horner.evaluate high complement coefficients).1
 
 def denominator (n scale grid : ℕ) : ℕ := scale * grid ^ n
 
@@ -27,7 +29,7 @@ noncomputable def value (n scale : ℕ) (coefficient : ℕ → ℕ) (p : ℝ) : 
 private theorem numerator_eq (n : ℕ) (coefficient : ℕ → ℕ) (high complement : ℕ) :
     numerator (weights n coefficient) high complement =
       ∑ d ∈ Finset.range (n + 1), coefficient d * high ^ d * complement ^ (n - d) := by
-  simp only [numerator, Wald.evaluate_eq, weights, List.length_map, List.length_range,
+  simp only [numerator, Horner.evaluate_eq, weights, List.length_map, List.length_range,
     Nat.add_sub_cancel]
   apply Finset.sum_congr rfl
   intro d hd
@@ -49,10 +51,10 @@ private theorem fraction_eq (n scale : ℕ) (coefficient : ℕ → ℕ) (y z g :
   ring
 
 def check (n scale : ℕ) (coefficients : List ℕ) (boundNum boundDen : ℕ) (cells : List ℕ) : Bool :=
-  decide (cells ≠ [] ∧ lastOf 0 cells = Wald.grid) &&
-  cellsOk (fun lo hi => decide (lo ≤ hi ∧ hi ≤ Wald.grid ∧
-    numerator coefficients hi (Wald.grid - lo) * boundDen ≤
-      boundNum * denominator n scale Wald.grid)) 0 cells
+  decide (cells ≠ [] ∧ lastOf 0 cells = Grid.size) &&
+  cellsOk (fun lo hi => decide (lo ≤ hi ∧ hi ≤ Grid.size ∧
+    numerator coefficients hi (Grid.size - lo) * boundDen ≤
+      boundNum * denominator n scale Grid.size)) 0 cells
 
 /-- Each factor is bounded on its checked cell. The cells cover the full unit interval. -/
 theorem le_of_check (n scale : ℕ) (coefficient : ℕ → ℕ) (boundNum boundDen : ℕ) (cells : List ℕ)
@@ -61,28 +63,28 @@ theorem le_of_check (n scale : ℕ) (coefficient : ℕ → ℕ) (boundNum boundD
     (q : unitInterval) : value n scale coefficient q ≤ (boundNum : ℝ) / boundDen := by
   obtain ⟨shape, checked⟩ := Bool.and_eq_true_iff.mp certificate
   obtain ⟨nonempty, complete⟩ := of_decide_eq_true shape
-  have grid_pos : (0 : ℝ) < Wald.grid := by norm_num [Wald.grid]
+  have grid_pos : (0 : ℝ) < Grid.size := by norm_num [Grid.size]
   obtain ⟨lo, hi, ok, left, right⟩ :=
-    cell_exists _ ((q : ℝ) * Wald.grid) cells 0 nonempty checked
+    cell_exists _ ((q : ℝ) * Grid.size) cells 0 nonempty checked
       (by simpa using mul_nonneg q.property.1 grid_pos.le)
       (by rw [complete]; exact mul_le_of_le_one_left grid_pos.le q.property.2)
   obtain ⟨ordered, inside, cross⟩ := of_decide_eq_true ok
   have hlo := ordered.trans inside
   have high := (le_div_iff₀ grid_pos).mpr right
   have low := (div_le_iff₀ grid_pos).mpr left
-  have complement : 1 - (q : ℝ) ≤ ((Wald.grid - lo : ℕ) : ℝ) / Wald.grid := by
+  have complement : 1 - (q : ℝ) ≤ ((Grid.size - lo : ℕ) : ℝ) / Grid.size := by
     rw [Nat.cast_sub hlo, sub_div, div_self grid_pos.ne']
     linarith
   calc
-    _ ≤ (numerator (weights n coefficient) hi (Wald.grid - lo) : ℝ) /
-          (denominator n scale Wald.grid : ℕ) := by
+    _ ≤ (numerator (weights n coefficient) hi (Grid.size - lo) : ℝ) /
+          (denominator n scale Grid.size : ℕ) := by
       rw [value, fraction_eq]
       apply Finset.sum_le_sum
       intro d _
       have hq := q.property.1
       have hq1 := sub_nonneg.mpr q.property.2
       gcongr
-    _ ≤ _ := ratio_le_of_check _ _ _ _ (by unfold denominator; simp [Wald.grid, hs]) hden cross
+    _ ≤ _ := ratio_le_of_check _ _ _ _ (by unfold denominator; simp [Grid.size, hs]) hden cross
 
 theorem at_point (n scale : ℕ) (coefficient : ℕ → ℕ)
     (a d : ℕ) (ha : a ≤ d) (hd : 0 < d) :
@@ -114,4 +116,4 @@ theorem pointProbability_eq (n scale : ℕ) (coefficient : ℕ → ℕ) (rate : 
     simp [pointProbability]
 
 
-end StatClaim.Modules.PolynomialBound
+end StatClaim.PolynomialBound

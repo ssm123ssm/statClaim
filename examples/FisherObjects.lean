@@ -1,5 +1,5 @@
 import StatClaim.Modules.Fisher
-import StatClaim.Computation
+import StatClaim.Modules.FisherComputation
 
 /-!
 The first analysis expressed through the shared objects. This is ordinary Lean

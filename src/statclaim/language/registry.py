@@ -618,7 +618,7 @@ MODULES = {
                     (("observation", ObservationIR),),
                     "ResultClaim",
                     _claim("result", "observation"),
-                    lean=in_lean("claim", RESULTS, "Modules/Fisher", "Computation"),
+                    lean=in_lean("claim", RESULTS, "Modules/Fisher", "Modules/FisherComputation"),
                 ),
             ),
         ),
@@ -651,7 +651,7 @@ MODULES = {
                     _fisher("two_sided"),
                     hypothesis_contract=FISHER_CONTRACT,
                     documentation=FISHER_CONTRACT.guidance,
-                    lean=in_lean("analysis", "Modules/Fisher"),
+                    lean=in_lean("analysis", "Modules/Fisher", "Modules/FisherRegion"),
                 ),
                 _constructor(
                     "fisher_one_sided",
@@ -681,7 +681,7 @@ MODULES = {
                         hypothesis_contract=analysis.contract,
                         documentation=analysis.contract.guidance,
                         lean=in_lean(
-                            "analysis", "Modules/Wald", "Modules/UnpooledWald", "WaldBound"
+                            "analysis", "Modules/Wald", "Modules/UnpooledWald", "Modules/WaldBound"
                         ),
                     ),
                     TYPE_I,
@@ -707,8 +707,8 @@ MODULES = {
                     lean=in_lean(
                         "analysis",
                         "Modules/LikelihoodRatio",
-                        "Modules/BinomialPolynomial",
-                        "Modules/PolynomialBound",
+                        "Foundations/BinomialPolynomial",
+                        "Foundations/PolynomialBound",
                     ),
                 ),
                 TYPE_I,
