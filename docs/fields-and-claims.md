@@ -117,6 +117,8 @@ extension combines these with explicit execution reports. It never runs Lean
 or calculations to populate the view.
 
 See the [editor guide](editor.md) for setup, development launch, and test commands.
+The [Goals panel](goals.md) adds cursor context, pinning and an implicit whole-design
+goal alongside the existing Claims overview.
 Python tests cover fields/staging/absence, private-field rejection, and pure
 inspection. Node view-model tests cover stale versions/hashes, failed checks,
 and mismatched claims. The real VS Code test exercises field completion, live

@@ -226,6 +226,7 @@ LIMITS = {
 
 # code: (severity, when it is reported)
 DIAGNOSTICS = {
+    "contract_derivation": ("error", "Independent checking of a contract derivation failed."),
     # Reading the file
     "syntax": ("error", "The text does not follow the grammar."),
     "number": ("error", "A number is malformed or has a zero denominator."),

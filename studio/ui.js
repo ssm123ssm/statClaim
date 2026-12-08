@@ -162,11 +162,11 @@ export function derivationView(entry) {
     item.title = step.premise || '';
     steps.append(item);
   }
-  box.append(el('h4', 'why-head', 'Why it fits'), steps);
+  box.append(el('h4', 'why-head', 'Derivation'), steps);
   if (d.assumptions?.length) {
     const list = el('ul', 'why-list');
     for (const text of d.assumptions) list.append(el('li', '', text));
-    box.append(el('h4', 'why-head', 'Assumptions you must meet in the real study'), list);
+    box.append(el('h4', 'why-head', 'Assumptions'), list);
   }
   if (d.obligations?.length) {
     const list = el('ul', 'why-list why-open');
@@ -175,7 +175,7 @@ export function derivationView(entry) {
   }
   if (d.not_established) box.append(el('p', 'why-note', d.not_established));
   box.append(el('p', 'why-check' + (entry.checked ? '' : ' why-failed'), entry.checked ?
-    'An independent checker re-derived every step. This shows the pieces fit; Run checks establishes the guarantee.' :
+    'Derivation checked · Run checks for formal evidence.' :
     'The independent checker found problems: ' + (entry.problems || []).join(' ')));
   return box;
 }
@@ -761,6 +761,6 @@ export function fixBox(found, done) {
     if (fix.note) item.append(el('span', 'fix-note', fix.note));
     box.append(item);
   }
-  box.append(el('p', 'fix-foot', 'Each option keeps your declared null. Changing the null would change the question, so it is not offered.'));
+  box.append(el('p', 'fix-foot', 'Null hypothesis preserved.'));
   return box;
 }

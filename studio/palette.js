@@ -66,7 +66,7 @@ export function miniBlock(sig, cls = 'pal-block') {
   if (sig.tier) {
     const badge = el('span', 'tier tier-' + sig.tier, sig.tier);
     badge.title = sig.tier === 'cited' ? 'Guarantee cited from the literature, not proved here' :
-      'Guarantee declared by the author: the weakest evidence';
+      'Author-declared guarantee';
     node.append(badge);
   }
   return node;
@@ -87,7 +87,7 @@ export function mountPalette(root, catalog, handlers) {
   searchWrap.append(search);
   const list = el('div', 'pal-list');
   list.setAttribute('aria-label', 'Blocks');
-  const empty = el('p', 'pal-empty', 'No block matches this search.');
+  const empty = el('p', 'pal-empty', 'No matches');
   empty.hidden = true;
   // Hints for the selected value: what takes it glows, the rest fades.
   const strip = el('div', 'pal-hint');
@@ -174,7 +174,7 @@ export function mountPalette(root, catalog, handlers) {
       group.hidden = ![...group.querySelectorAll('.pal-block')].some(item => !item.hidden);
     }
     empty.hidden = shown > 0;
-    empty.textContent = only && !words.length ? 'No block takes this value.' : 'No block matches this search.';
+    empty.textContent = only && !words.length ? 'No compatible blocks' : 'No matches';
   }
 
   let hinted = null;
@@ -203,9 +203,9 @@ export function mountPalette(root, catalog, handlers) {
     const glyph = keyGlyph(state.family, 'key key-chip');
     if (glyph) lead.append(glyph);
     const name = el('strong', '', state.title);
-    if (state.pending) lead.append('Finding blocks that take ', name, '…');
-    else if (count) lead.append(plural(count, 'block'), count === 1 ? ' takes ' : ' take ', name);
-    else lead.append(state.typed ? 'No block takes ' : 'Fix the problems in ', name, state.typed ? ' yet.' : ' to see what takes it.');
+    if (state.pending) lead.append(name, ' · Searching…');
+    else if (count) lead.append(name, ' · ', plural(count, 'compatible block'));
+    else lead.append(name, state.typed ? ' · No compatible blocks' : ' · Fix errors');
     const close = iconButton('x', 'Stop hinting', () => handlers.clearHint?.(), 'icon-btn pal-hint-close');
     strip.append(lead, close);
     if (count) {
@@ -216,10 +216,8 @@ export function mountPalette(root, catalog, handlers) {
         filter();
       }, 'pal-hint-only');
       only.setAttribute('aria-pressed', String(onlyFits));
-      const note = el('span', 'pal-hint-note', items.some(e => e.item.dataset.fit === 'via') ?
-        'Dashed blocks take it through another block.' : '');
       const row = el('span', 'pal-hint-row');
-      row.append(only, note);
+      row.append(only);
       strip.append(row);
     }
   }

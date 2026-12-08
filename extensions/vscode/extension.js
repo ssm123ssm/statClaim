@@ -5,6 +5,7 @@ const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const { LanguageClient } = require('vscode-languageclient/node');
 const { ClaimsView } = require('./claims-view');
+const { GoalsView } = require('./goals-view');
 
 const hash = text => createHash('sha256').update(text, 'utf8').digest('hex');
 let client;
@@ -22,8 +23,10 @@ async function activate(context) {
   const states = new Map();
   let generation = 0;
   let claimsView;
+  let goalsView;
   function refresh() {
     claimsView?.schedule();
+    goalsView?.schedule();
     const document = vscode.window.activeTextEditor?.document;
     if (!document || document.languageId !== 'statclaim') { statusBar.hide(); return; }
     const state = states.get(document.uri.toString());
@@ -112,8 +115,12 @@ async function activate(context) {
   });
   await client.start();
   claimsView = new ClaimsView(client, states, hash);
+  goalsView = new GoalsView(context, client, states, hash);
   const tree = vscode.window.createTreeView('statclaim.claims', { treeDataProvider: claimsView });
-  context.subscriptions.push(claimsView, tree,
+  context.subscriptions.push(claimsView, goalsView, tree,
+    vscode.commands.registerCommand('statclaim.showGoals', () => goalsView.show()),
+    vscode.commands.registerCommand('statclaim.pinGoal', id => goalsView.pin(id)),
+    vscode.commands.registerCommand('statclaim.unpinGoal', () => goalsView.pin(null)),
     vscode.commands.registerCommand('statclaim.showClaims', () => vscode.commands.executeCommand('statclaim.claims.focus')),
     vscode.commands.registerCommand('statclaim.revealLocation', async location => {
       const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(location.uri));
@@ -149,10 +156,12 @@ async function activate(context) {
     refresh();
     await client.restart();
     claimsView.schedule();
+    goalsView.schedule();
   }));
   refresh();
   return { ready: true, project, getVerificationState: uri => states.get(uri.toString()),
-    getClaims: () => claimsView.roots };
+    getClaims: () => claimsView.roots, getGoals: () => goalsView.data,
+    getGoalRendering: () => goalsView.rendered };
 }
 
 async function deactivate() {

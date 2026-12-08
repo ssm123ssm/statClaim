@@ -109,6 +109,53 @@ async function run() {
   console.log('PASS: typed field completion and live claims/requirements without verification');
   await vscode.window.showTextDocument(document);
 
+  await vscode.commands.executeCommand('statclaim.showGoals');
+  await until(() => api.getGoals()?.snapshot?.version === document.version, 'live goal panel');
+  await until(() => api.getGoalRendering()?.version === document.version, 'goal webview rendered');
+  assert.ok(api.getGoalRendering().text.includes('⊢'));
+  assert.ok(api.getGoalRendering().text.includes('Design'));
+  assert.equal(api.getGoals().snapshot.design.id, 'design');
+  assert.equal(api.getGoals().snapshot.requests[0].operation, 'verify');
+  const editor = await vscode.window.showTextDocument(document);
+  const analysisAt = document.positionAt(source.indexOf('let analysis'));
+  editor.selection = new vscode.Selection(analysisAt, analysisAt);
+  await until(() => api.getGoalRendering()?.focus === 'analysis', 'local analysis goal rendered');
+  assert.equal(api.getGoalRendering().local, 'declaration:analysis');
+  assert.equal(api.getGoalRendering().localStatus, 'ready');
+  assert.deepEqual(api.getGoalRendering().targets, ['⊢analysis is compatible']);
+  assert.equal(api.getGoalRendering().detailsOpen, false);
+  assert.equal(api.getGoalRendering().contextOpen, false);
+  assert.deepEqual(api.getGoalRendering().primary, []);
+  assert.equal(api.getGoalRendering().overviewOpen, false);
+  await vscode.commands.executeCommand('statclaim.pinGoal');
+  await until(() => api.getGoals()?.pin === 'declaration:analysis', 'local compatibility goal pinned');
+  await vscode.commands.executeCommand('statclaim.unpinGoal');
+  await replace(source + '\nlet later = missing\n');
+  editor.selection = new vscode.Selection(analysisAt, analysisAt);
+  await until(() => api.getGoalRendering()?.version === document.version &&
+    api.getGoalRendering().focus === 'analysis', 'local goal despite later errors');
+  assert.equal(api.getGoalRendering().globalStatus, 'blocked');
+  assert.equal(api.getGoalRendering().localStatus, 'ready');
+  await replace(source);
+  const checkedAt = document.positionAt(source.indexOf('let checked'));
+  editor.selection = new vscode.Selection(checkedAt, checkedAt);
+  await until(() => api.getGoals()?.focus === 'checked', 'goals follow cursor');
+  await vscode.commands.executeCommand('statclaim.pinGoal');
+  await until(() => api.getGoals()?.pin, 'goal pin');
+  const pinned = api.getGoals().pin;
+  editor.selection = new vscode.Selection(analysisAt, analysisAt);
+  await until(() => api.getGoalRendering()?.focus === 'analysis' &&
+    api.getGoalRendering().pinned.includes(pinned), 'downstream request remains pinned at analysis');
+  await replace(source.replace('alpha=1/20', 'alpha=1/100'));
+  await until(() => api.getGoals()?.snapshot?.version === document.version &&
+    api.getGoals().snapshot.requests[0].goal.includes('1/100'), 'pinned goal updates');
+  assert.equal(api.getGoals().pin, pinned);
+  assert.ok(!api.getGoals().execution);
+  await vscode.commands.executeCommand('statclaim.unpinGoal');
+  await replace(source);
+  await until(() => api.getGoals()?.snapshot?.version === document.version, 'goal source restored');
+  console.log('PASS: local compatibility, whole-file errors, request overview, pins and live alpha changes');
+
   const result = await vscode.commands.executeCommand('statclaim.verifyFile');
   assert.equal(result.status, 'verified');
   assert.equal(result.sha256, result.report.source.sha256);
@@ -116,11 +163,15 @@ async function run() {
   assert.equal(result.report.values.state, 'verified');
   assert.equal(result.report.values.certificate_file, result.report.values.checked.evidence.certificate.file);
   await until(() => labels(api.getClaims()).includes('Checked evidence'), 'current checked evidence in claims view');
+  await until(() => api.getGoals()?.execution && !api.getGoals().stale, 'current goal evidence');
+  assert.equal(api.getGoals().execution.design.status, 'checked');
+  assert.equal(Object.values(api.getGoals().execution.requests)[0].status, 'verified');
   const checkedVersion = result.version;
   await replace(source + '\n# changed after verification\n');
   await until(() => api.getVerificationState(document.uri)?.status === 'stale', 'stale status');
   assert.equal(api.getVerificationState(document.uri).version, checkedVersion);
   await until(() => labels(api.getClaims()).includes('Historical evidence — previous snapshot only'), 'historical evidence');
+  await until(() => api.getGoals()?.stale && api.getGoals().snapshot?.version === document.version, 'historical goal evidence');
   const currentNodes = api.getClaims().filter(node => !node.label.startsWith('Previous execution'));
   assert.ok(!labels(currentNodes).includes('Checked evidence'));
   console.log('PASS: explicit real Lean verification and stale snapshot status');
@@ -159,6 +210,14 @@ async function run() {
   await until(() => labels(api.getClaims()).some(label => label.includes('sampling_scope')), 'failed check view');
   assert.ok(!labels(api.getClaims()).includes('Checked evidence'));
   console.log('PASS: failed checks expose projected diagnostics and no evidence in language or view');
+
+  await replace(base.replace('verify typeI(analysis)', ''));
+  await until(() => api.getGoals()?.snapshot?.version === document.version, 'design-only goals');
+  assert.equal(api.getGoals().snapshot.requests.length, 0);
+  const designOnly = await vscode.commands.executeCommand('statclaim.verifyFile');
+  assert.equal(designOnly.report.goal_results.design.status, 'checked');
+  assert.equal(designOnly.report.requests.length, 0);
+  console.log('PASS: a design-only document runs its implicit goal in Lean');
 
   await document.save();
   fs.writeFileSync(path.join(directory, 'test-result.json'), JSON.stringify({ passed: true, version: checkedVersion, certificate: result.report.values.checked.evidence.certificate }, null, 2));

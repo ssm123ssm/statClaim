@@ -1075,6 +1075,7 @@ An `error` makes the file invalid. An `obligation` leaves a claim unresolved; it
 
 | Code | Severity | Reported when |
 | --- | --- | --- |
+| `contract_derivation` | error | Independent checking of a contract derivation failed. |
 | `syntax` | error | The text does not follow the grammar. |
 | `number` | error | A number is malformed or has a zero denominator. |
 | `string` | error | A string is unterminated or has a bad escape. |

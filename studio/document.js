@@ -1046,7 +1046,7 @@ export function mountDocument(host, options) {
       }));
       const declared = allCalls.get('declared_test');
       if (!fixes.length && declared) {
-        fixes.push({label: 'Declare your own test', note: 'You name the test and vouch for it. This is the weakest evidence.', tier: 'declared',
+        fixes.push({label: 'Declare your own test', note: 'Author-declared guarantee', tier: 'declared',
           family: familyOf(declared.result), apply: () => switchAnalysis(info.node, declared, {method: '"name of your test"'})});
       }
       return {
@@ -1065,10 +1065,7 @@ export function mountDocument(host, options) {
     const label = list ? 'List' : human(node.label);
     const body = open(anchor, label, {cls: 'menu', family: familyOf(list ? 'list' : sig?.result),
       subtitle: sig ? 'Makes ' + (sig.result ? 'a ' + sig.result : 'a value') + (sig.module ? ' · ' + sig.module : '') : list ? 'A list of values' : 'Unknown block'});
-    if (sig?.description) {
-      const text = sig.description.length > 220 ? sig.description.slice(0, 217).trimEnd() + '…' : sig.description;
-      body.append(el('p', 'pop-text', text));
-    }
+
     const menu = el('div', 'menu-items');
     body.append(menu);
     const found = node.kind === 'Call' && mismatch(node, at) && fixesAt(anchor.closest?.('.blk-call') || null);
@@ -1188,7 +1185,7 @@ export function mountDocument(host, options) {
     }
     if (card.pickRoot) menuItem(menu, 'Replace with another block', 'restore', card.pickRoot);
     if (s.name && options.onExplain && ['analysis', 'family'].includes(familyOf(bindings[s.name]?.type))) {
-      menuItem(menu, 'Why does it fit?', 'info', () => whyPopover(anchor, s.name), {note: 'contract'});
+      menuItem(menu, 'Contract', 'info', () => whyPopover(anchor, s.name), {note: 'contract'});
     }
     const rootSig = s.expression.kind === 'Call' && allCalls.get(s.expression.label);
     if (rootSig) menuItem(menu, 'Show help', 'book', () => { close(); options.onHelp?.(rootSig); });
@@ -1287,7 +1284,7 @@ export function mountDocument(host, options) {
         const more = button('Details', () => options.onShowResult?.(request.request_id), 'tray-link');
         more.setAttribute('aria-label', info.label + (info.scope ? ', ' + info.scope : '') + (old ? ', outdated' : '') + '. Show details');
         links.append(more);
-        if (request.status === 'needs_lean' && options.onNeedsLean) links.append(button('Get a proof', () => options.onNeedsLean(), 'tray-link lean-link'));
+        if (request.status === 'needs_lean' && options.onNeedsLean) links.append(button('Set up Lean', () => options.onNeedsLean(), 'tray-link lean-link'));
         if (request.subject && options.onExplain) {
           const why = button('Why?', () => whyPopover(why, request.subject), 'tray-link why-btn');
           why.title = 'Why ' + request.subject + ' fits its contract';
@@ -1303,7 +1300,7 @@ export function mountDocument(host, options) {
           line.append(text);
         }
         if (info.scope) line.append(el('p', 'tray-scope', info.scope.replace(/^./, ch => ch.toUpperCase())));
-        if (info.weakest) line.append(el('p', 'tray-weak', 'Only as strong as its weakest part: ' + info.weakest.grade + ' (' + info.weakest.parts.join(', ') + ')'));
+        if (info.weakest) line.append(el('p', 'tray-weak', 'Weakest evidence: ' + info.weakest.grade + ' (' + info.weakest.parts.join(', ') + ')'));
         box.append(line);
       }
       return box;
@@ -1314,9 +1311,10 @@ export function mountDocument(host, options) {
     go.disabled = !options.canRun;
     go.title = options.canRun ? 'Run every check in this study' : 'Fix the errors in this study before running it';
     const proof = options.lean === false && usesLean(s);
-    box.append(go, el('span', 'tray-text', run?.error ? run.error : !options.canRun ? 'Fix the errors first.' :
-      proof ? 'Its proof needs Lean, which this studio cannot run.' : options.lean === false ? 'Reports how strong its evidence is.' : 'Proves it in Lean, or reports how strong its evidence is.'));
-    if (proof && !run?.error && options.onNeedsLean) box.append(button('Get a proof', () => options.onNeedsLean(), 'tray-link lean-link'));
+    box.append(go);
+    const note = run?.error || (!options.canRun ? 'Fix errors first' : proof ? 'Proof needs Lean' : '');
+    if (note) box.append(el('span', 'tray-text', note));
+    if (proof && !run?.error && options.onNeedsLean) box.append(button('Set up Lean', () => options.onNeedsLean(), 'tray-link lean-link'));
     return box;
   }
   function drawStack(s, index) {
@@ -1912,14 +1910,14 @@ export function mountDocument(host, options) {
   }
   // The checked derivation of one declaration, fetched from Python when asked for.
   function whyPopover(anchor, name) {
-    const body = open(anchor, 'Why ' + name + ' fits', {cls: 'why-pop', subtitle: 'The contract check, step by step'});
-    const wait = el('p', 'pop-text', 'Asking StatClaim…');
+    const body = open(anchor, 'Contract: ' + name, {cls: 'why-pop', subtitle: 'Contract derivation'});
+    const wait = el('p', 'pop-text', 'Loading…');
     body.append(wait);
     const current = pop;
     options.onExplain(name).then(entries => {
       if (pop !== current) return;
       wait.remove();
-      if (!entries?.length) body.append(el('p', 'pop-text', 'There is no contract to explain for ' + name + '. Models, designs and nulls have none of their own.'));
+      if (!entries?.length) body.append(el('p', 'pop-text', 'No contract for ' + name));
       for (const entry of entries || []) body.append(derivationView(entry));
       place(current, anchor);
     }, error => {
@@ -2271,7 +2269,6 @@ export function mountDocument(host, options) {
     box.append(el('h2', '', 'Start a study'));
     // The quickest start is a design: a few questions, and the blocks arrive connected.
     if (options.onDesign) {
-      box.append(el('p', '', 'Pick a family of designs. A few questions build a study that compiles, and every block can be changed.'));
       const families = el('div', 'starter-families');
       for (const family of DESIGN_FAMILIES) {
         const chip = button('', () => options.onDesign({family: family.id}), 'starter-family');
@@ -2284,8 +2281,8 @@ export function mountDocument(host, options) {
         chip.title = family.detail;
         families.append(chip);
       }
-      box.append(families, el('p', 'starter-or', 'or build it from blocks'));
-    } else box.append(el('p', '', 'Pick a study model to begin. Then connect a design, a null hypothesis and an analysis, and ask StatClaim to verify a claim.'));
+      box.append(families, el('p', 'starter-or', 'Blocks'));
+    }
     const picks = el('div', 'starter-picks');
     for (const name of ['two_arm_binomial', 'two_arm_continuous', 'one_arm_binomial', 'two_arm_survival']) {
       const sig = allCalls.get(name);
@@ -2295,7 +2292,7 @@ export function mountDocument(host, options) {
       item.title = sig.typed_signature;
       picks.append(item);
     }
-    box.append(picks, el('p', 'starter-hint', 'Or drag any block from the palette onto this canvas.'));
+    box.append(picks);
     return box;
   }
   function addBar() {
@@ -2306,7 +2303,7 @@ export function mountDocument(host, options) {
     add.append(icon('plus'), 'New value');
     add.title = 'Add a named value (let …)';
     const check = button('', () => {
-      const body = open(check, 'Add a check', {cls: 'menu', family: 'run', subtitle: 'Ask StatClaim to verify or calculate'});
+      const body = open(check, 'Add a check', {cls: 'menu', family: 'run'});
       const menu = el('div', 'menu-items');
       body.append(menu);
       for (const name of Object.keys(operations)) {
@@ -2317,7 +2314,7 @@ export function mountDocument(host, options) {
     check.append(icon('play'), 'Add check');
     const used = (options.uses || []).length;
     const mods = button('', () => {
-      const body = open(mods, 'Study modules', {subtitle: 'A module makes its blocks available. Blocks add their module when you use them.'});
+      const body = open(mods, 'Study modules', {});
       const listBox = el('div', 'module-list');
       for (const module of Object.keys(modules)) {
         const use = options.uses?.find(u => u.name === module);

@@ -12,6 +12,11 @@ of research protocols and statistical analysis plans. A protocol is represented
 as a single program, with typed declarations for its statistical model, sampling
 plan, hypotheses and analyses, and proof obligations for its statistical claims.
 
+Studio and VS Code include [live specification goals](docs/goals.md): an implicit
+whole-design validity goal, plus each verification, calculation and simulation.
+The main view follows the selected declaration; other requests remain in an overview.
+Inspect assumptions and obligations as you edit; run checks explicitly for evidence.
+
 StatClaim encodes the compiled protocol as data in Lean. Its formal semantics
 uses Lean’s [dependent type theory](https://lean-lang.org/theorem_proving_in_lean4/Dependent-Type-Theory/)
 to define compatibility contracts and statistical claims as propositions about

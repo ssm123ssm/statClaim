@@ -1,0 +1,40 @@
+.goal-view { font: 12px/1.5 var(--font, var(--vscode-font-family, sans-serif)); color: var(--text, var(--vscode-foreground)); overflow-wrap: anywhere; }
+.goal-toolbar, .goal-pin, .goal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.goal-toolbar { justify-content: flex-end; margin-bottom: 2px; }
+.goal-action { font: inherit; color: var(--accent, var(--vscode-textLink-foreground)); border: 0; background: transparent; cursor: pointer; padding: 0 2px; text-align: left; border-radius: 2px; }
+.goal-action:hover { text-decoration: underline; }
+.goal-action:focus-visible, .goal-view summary:focus-visible { outline: 2px solid var(--focus, var(--vscode-focusBorder)); outline-offset: 2px; }
+.goal-action:disabled { opacity: .5; cursor: default; }
+.goal-card { margin: 6px 0; }
+.goal-head { cursor: pointer; padding: 3px 0; }
+.goal-head::before { content: '▸'; font-size: 10px; color: var(--muted, var(--vscode-descriptionForeground)); }
+.goal-card[open] > .goal-head::before { content: '▾'; }
+.goal-name { font-weight: 600; flex: 1; }
+.goal-status { font-size: 11px; text-align: right; color: var(--muted, var(--vscode-descriptionForeground)); }
+.goal-card[data-status="blocked"] > .goal-head .goal-status, .goal-card[data-status="refuted"] > .goal-head .goal-status, .goal-card[data-status="backend_error"] > .goal-head .goal-status { color: var(--warn, var(--vscode-editorWarning-foreground)); }
+.goal-card[data-status="verified"] > .goal-head .goal-status, .goal-card[data-status="checked"] > .goal-head .goal-status { color: var(--ok, var(--vscode-testing-iconPassed)); }
+.goal-body { padding: 3px 0 8px; }
+.goal-tools { justify-content: flex-end; font-size: 11px; }
+.goal-target { display: flex; gap: 8px; font: 13px/1.6 var(--mono, var(--vscode-editor-font-family, monospace)); padding: 9px 0; margin: 3px 0 6px; }
+.goal-turnstile { color: var(--accent, var(--vscode-textLink-foreground)); font-size: 15px; }
+.goal-inputs { display: flex; flex-direction: column; align-items: flex-start; max-height: 108px; overflow: auto; font-family: var(--mono, var(--vscode-editor-font-family, monospace)); padding: 3px 0 6px; border-bottom: 1px solid var(--line, var(--vscode-panel-border, #8886)); }
+.goal-inputs > .goal-action { flex-shrink: 0; }
+.goal-caption { color: var(--muted, var(--vscode-descriptionForeground)); font-size: 11px; margin: 5px 0; }
+.goal-links { display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.goal-section { margin: 6px 0; }
+.goal-view summary { cursor: pointer; }
+.goal-section ul, .goal-obligations { padding-left: 16px; margin: 6px 0; }
+.goal-section li { margin: 4px 0; }
+.goal-obligations .goal-action, .goal-unavailable { color: var(--warn, var(--vscode-editorWarning-foreground)); }
+.goal-field, .goal-output { font-family: var(--mono, var(--vscode-editor-font-family, monospace)); }
+.goal-output { white-space: pre-wrap; max-height: 240px; overflow: auto; font-size: 11px; }
+.goal-context { margin: 0 0 6px; font-family: var(--mono, var(--vscode-editor-font-family, monospace)); }
+.goal-context > .goal-action { color: inherit; }
+.goal-pin { color: var(--muted, var(--vscode-descriptionForeground)); font-size: 11px; margin-bottom: 8px; }
+.goal-notice { margin: 6px 0; }
+.goal-certificate { font-size: 10px; }
+.goal-global, .goal-overview, .goal-history { margin-top: 10px; border-top: 1px solid var(--line, var(--vscode-panel-border, #8886)); padding-top: 6px; }
+.goal-context-details, .goal-details, .goal-overview > summary, .goal-history > summary { color: var(--muted, var(--vscode-descriptionForeground)); font-size: 11px; }
+.goal-details > :not(summary), .goal-context-details > :not(summary) { color: var(--text, var(--vscode-foreground)); }
+.goal-context-details { margin-top: 6px; }
+.goal-details[open], .goal-context-details[open] { padding-bottom: 6px; }

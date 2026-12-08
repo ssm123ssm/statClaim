@@ -163,6 +163,7 @@ class Server:
                 "statclaim/inspect",
                 "statclaim/explain",
                 "statclaim/impact",
+                "statclaim/goals",
             ):
                 current = self.documents.get(params["textDocument"]["uri"])
                 if current is None:
@@ -171,6 +172,8 @@ class Server:
                     feature = method.rsplit("/", 1)[1]
                     if method == "statclaim/inspect":
                         result = current.inspection()
+                    elif method == "statclaim/goals":
+                        result = current.goals(params.get("position"))
                     elif method == "statclaim/explain":
                         result = current.explain(params.get("position"))
                     elif method == "statclaim/impact":

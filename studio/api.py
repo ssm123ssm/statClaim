@@ -75,6 +75,8 @@ ASSETS = {
     "python.js",
     "document.css",
     "studio.css",
+    "goals.js",
+    "goals.css",
 }
 EXAMPLES = ROOT.parent / "examples"
 # Case studies and cross-checks: each folder of replication/ that holds .stat files.
@@ -1032,6 +1034,8 @@ def spoken(node):
 
 
 def compile_document(source):
+    from statclaim.goal_inspection import inspect_goals
+
     result = compile_source(source)
     statements, _ = parse(source)
     expressions = {getattr(s, "name", None): getattr(s, "expression", None) for s in statements}
@@ -1069,6 +1073,7 @@ def compile_document(source):
         "status": result.status,
         "diagnostics": [d.to_dict() for d in result.diagnostics],
         "bindings": bindings,
+        "goals": inspect_goals(source, result),
     }
 
 
@@ -1249,6 +1254,12 @@ def run_document(source, backend, only=None):
     # A proof that could not be built leaves its claim open, as `statclaim check` reports it
     # without Lean; the page says which checks need Lean.
     unproved = any(request["status"] == "needs_lean" for request in requests)
+    goal_results = report.get("goal_results")
+    if goal_results:
+        for goal, result in zip(goal_results["requests"].values(), requests, strict=True):
+            goal["status"] = result["status"]
+        if not backend.lean and not only and goal_results["design"]["status"] == "not_checked":
+            goal_results["design"].update(status="needs_lean", message=needs_lean(backend))
     return {
         "status": "unresolved_obligation" if unproved else report["status"],
         "requests": requests,
@@ -1257,6 +1268,7 @@ def run_document(source, backend, only=None):
         "run_directory": report.get("run_directory"),
         "certificate_issued": report["certificate_issued"],
         "lean": whole_study(report.get("lean"), program, holder),
+        "goal_results": goal_results,
     }
 
 
@@ -1317,7 +1329,7 @@ GETS = {
     "block-fits": lambda backend: block_fits(),
     "capabilities": capabilities,
 }
-POSTS = {"parse", "compile", "run", "explain", "fits", "complete", "hover"}
+POSTS = {"parse", "compile", "run", "explain", "fits", "complete", "hover", "goals"}
 
 
 def handle(method: str, path: str, payload: object, backend: Backend) -> tuple[int, object]:
@@ -1350,6 +1362,10 @@ def handle(method: str, path: str, payload: object, backend: Backend) -> tuple[i
             return 200, parse_document(source)
         if path == "compile":
             return 200, compile_document(source)
+        if path == "goals":
+            return 200, Document(source.path, 1, source.text).goals(
+                {"line": position[0], "character": position[1]}
+            )
         if path == "run":
             return 200, run_document(source, backend, only=only)
         if path == "explain":

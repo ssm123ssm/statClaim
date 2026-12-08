@@ -461,8 +461,28 @@ def check_source(
         "values": {},
         "diagnostics": [diagnostic.to_dict() for diagnostic in diagnostics],
     }
-    if compilation.status == "invalid":
+
+    def with_goals():
+        from statclaim.goal_inspection import execution_results
+
+        report["goal_results"] = execution_results(source, compilation, report)
+        if not program.requests and compilation.status != "invalid":
+            design = report["goal_results"]["design"]
+            if design["status"] in ("blocked", "backend_error"):
+                report["status"] = "unresolved_obligation"
+                for requirement in design["requirements"]:
+                    if requirement not in report["diagnostics"]:
+                        report["diagnostics"].append(requirement)
+                if design["status"] == "backend_error":
+                    report["diagnostics"].append(
+                        Diagnostic(
+                            "verification", design["message"], source.span(0, 0), "obligation"
+                        ).to_dict()
+                    )
         return report
+
+    if compilation.status == "invalid":
+        return with_goals()
     obligations = compilation.request_diagnostics
     values: dict[int, ExecutionResult] = {}
     if elaborate_only:
@@ -487,10 +507,7 @@ def check_source(
         report["values"] = {
             binding.name: serialize(resolve(binding.value, values)) for binding in program.bindings
         }
-        return report
-    if not program.requests:
-        report["values"] = {binding.name: serialize(binding.value) for binding in program.bindings}
-        return report
+        return with_goals()
     source_path = Path(source.path)
     original_present = source_path.is_file()
 
@@ -498,7 +515,13 @@ def check_source(
     def wanted(request) -> bool:
         return operations is None or request.operation in operations
 
-    executable = any(
+    building = operations is None or "verify" in operations
+    executable = (
+        not program.requests
+        and bool(program.bindings)
+        and building
+        and lean_available(project.resolve())
+    ) or any(
         not blockers and wanted(request)
         for request, blockers in zip(program.requests, obligations, strict=True)
     )
@@ -518,7 +541,6 @@ def check_source(
     # from that build. A run
     # left to calculations and simulations, as when recalculating, builds nothing.
     program_run = None
-    building = operations is None or "verify" in operations
     if building and directory is not None and lean_available(project.resolve()):
         try:
             program_run = program_evidence.build(
@@ -533,10 +555,14 @@ def check_source(
                 "error": str(error),
             }
         if program_run is not None and program_run.bundle is not None:
+            from statclaim.lean_translation.certificate import summary
+
+            assert program_run.issued is not None
             report["lean"] = {
                 "status": "checked",
                 "certificate_directory": str(program_run.bundle),
                 "contract_facts": program_run.contract_facts,
+                "outside_lean": summary(program_run.issued["inputs"])["outside_lean"],
             }
         elif program_run is not None and program_run.failure is not None:
             report["lean"] = {"status": "failed", **program_run.failure}
@@ -597,7 +623,7 @@ def check_source(
     )
     report["certificate_issued"] = any(
         r["report"]["certificate_issued"] for r in report["requests"]
-    )
+    ) or bool(not program.requests and program_run and program_run.issued)
     statuses = [r["status"] for r in report["requests"]]
     # A file is only as strong as its weakest part. A claim that went through is
     # counted by the weakest grade anywhere inside it, so a proved combination of
@@ -619,7 +645,7 @@ def check_source(
             )
             if status in statuses
         ),
-        "calculated",
+        "calculated" if program.requests else compilation.status,
     )
     # Certificates concern the retained snapshot. Do not display their status as
     # verification of a file that was edited while the backend was checking it.
@@ -636,7 +662,7 @@ def check_source(
                 "source_changed",
                 "The source changed during execution. "
                 "Certificates refer to the retained Source.stat snapshot; rerun the current file.",
-                program.requests[0].span,
+                program.requests[0].span if program.requests else source.span(0, 0),
                 "obligation",
             )
         )
@@ -647,11 +673,12 @@ def check_source(
                 "snapshot_changed",
                 "The retained source snapshot changed "
                 "during execution. The run cannot attest source provenance; rerun the program.",
-                program.requests[0].span,
+                program.requests[0].span if program.requests else source.span(0, 0),
                 "obligation",
             )
         )
     report["diagnostics"] = [diagnostic.to_dict() for diagnostic in diagnostics]
+    with_goals()
     if directory:
         pending = directory / "run.pending.json"
         pending.write_text(json.dumps(report, indent=2) + "\n")

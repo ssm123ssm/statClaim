@@ -18,7 +18,8 @@
     "onCommand:statclaim.restartServer",
     "onCommand:statclaim.explainContract",
     "onCommand:statclaim.showImpact",
-    "onView:statclaim.claims"
+    "onView:statclaim.claims",
+    "onCommand:statclaim.showGoals"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -74,6 +75,18 @@
       {
         "command": "statclaim.showImpact",
         "title": "StatClaim: Show Change Impact"
+      },
+      {
+        "command": "statclaim.showGoals",
+        "title": "StatClaim: Show Goals"
+      },
+      {
+        "command": "statclaim.pinGoal",
+        "title": "StatClaim: Pin Current Goal"
+      },
+      {
+        "command": "statclaim.unpinGoal",
+        "title": "StatClaim: Unpin Goal"
       }
     ],
     "configuration": {
@@ -93,10 +106,11 @@
     }
   },
   "scripts": {
-    "check": "node --check extension.js && node --check claims-model.js && node --check claims-view.js && node --check test/suite.js && node --check test/run.js",
+    "check": "node --check extension.js && node --check claims-model.js && node --check claims-view.js && node --check test/suite.js && node --check test/run.js && node --check goals-view.js && node --check scripts/copy-goals.js",
     "test": "node test/run.js",
     "test:unit": "node --test test/*.test.js",
-    "package": "vsce package --out dist/statclaim.vsix"
+    "package": "vsce package --out dist/statclaim.vsix",
+    "vscode:prepublish": "node scripts/copy-goals.js"
   },
   "dependencies": {
     "vscode-languageclient": "11.0.0"

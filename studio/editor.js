@@ -1,4 +1,5 @@
 import { mountDocument, applyEdits } from './document.js';
+import { renderGoals } from './goals.js';
 import { request as backendRequest, prepare, onState, where } from './backend.js';
 import { mountPalette, miniBlock } from './palette.js';
 import { openWizard, DESIGNS, FAMILIES as DESIGN_FAMILIES } from './wizard.js';
@@ -15,7 +16,6 @@ let catalog;
 let palette;
 // What this studio can do. Without Lean, checks that build proofs say so and point the way.
 let capabilities = {where: 'server', lean: true, lean_operations: [], links: {}};
-const leanHelpKey = 'statclaim.studio.leanHelpSeen';
 let canvas;
 let active;
 let generation = 0;
@@ -223,7 +223,7 @@ function newStudy(start = {}) {
       const result = await api('compile', {source, name: 'new-study.stat'});
       return {errors: (result.diagnostics || []).filter(d => d.severity === 'error').map(d => d.message)};
     },
-    onCreate: (name, source) => { addLocal(uniqueName(name), source); toast('Created ' + active.name + '. Every block can be changed.'); },
+    onCreate: (name, source) => { addLocal(uniqueName(name), source); toast('Created ' + active.name); },
     onEmpty: () => addLocal('study-' + (sequence + 1) + '.stat', ''),
   });
 }
@@ -262,7 +262,7 @@ async function api(path, body, signal) {
   return path === 'compile' ? describeGaps(result) : result;
 }
 // An empty input is an undeclared choose_ name. Say so in the editor's terms.
-const gapMessage = label => 'The ' + label.replace(/^choose_/, '').replace(/_+$/, '').replaceAll('_', ' ') + ' input is empty. Drag a block into it, or click it to choose one.';
+const gapMessage = label => 'Missing ' + label.replace(/^choose_/, '').replace(/_+$/, '').replaceAll('_', ' ') + '.';
 function describeGaps(result) {
   for (const d of result.diagnostics || []) {
     const name = d.code === 'unknown_name' && d.message.match(/'(choose_\w*)'/)?.[1];
@@ -501,7 +501,7 @@ function openHistory() {
   historyBox.setAttribute('role', 'menu');
   historyBox.append(el('strong', 'history-title', 'Recent edits'));
   const entries = active.undo.slice(-15).reverse();
-  if (!entries.length) historyBox.append(el('p', 'history-empty', 'Nothing to undo yet.'));
+  if (!entries.length) historyBox.append(el('p', 'history-empty', 'No edits'));
   entries.forEach((entry, i) => {
     const item = button('', () => {
       for (let n = 0; n <= i; n++) history('undo', 'redo');
@@ -596,14 +596,10 @@ function renderProblems(result, {preview = false, parseErrors = []} = {}) {
   const counts = tally(result);
   const {shown, open} = counts;
   const errors = counts.gaps + counts.errors;
-  const headline = preview ? (state === 'ready' ? 'This edit compiles' : state === 'error' ? 'This edit has ' + errorWords(counts) : 'This edit is valid, with ' + plural(open, 'open obligation')) :
-    state === 'ready' ? 'StatClaim compiled this study.' : state === 'error' ? errorWords(counts) + ' to fix' : 'Valid, with ' + plural(open, 'open obligation');
+  const headline = preview ? (state === 'ready' ? 'Valid edit' : state === 'error' ? errorWords(counts) : plural(open, 'open obligation')) :
+    state === 'ready' ? 'No problems' : state === 'error' ? errorWords(counts) + ' to fix' : plural(open, 'open obligation');
   words.append(el('strong', '', headline));
-  const detail = preview ? 'Press Enter or leave the field to keep it, or Escape to undo it.' :
-    state === 'ready' ? (result.status && result.status !== 'elaborated' ? 'Status: ' + statusText(result.status) : 'Every block fits its inputs and every check is well formed.') :
-      state === 'error' ? 'The file is invalid until these are fixed. Press F8 to go to each one in turn.' + (counts.waiting ? ' ' + plural(counts.waiting, 'value waits', 'values wait') + ' on them.' : '') :
-        'The file is valid, but a requirement is still open, so the claim is not established. Click one to see its block.';
-  words.append(el('span', '', detail));
+  if (preview) words.append(el('span', '', 'Enter to apply · Esc to cancel'));
   summary.append(badge, words);
   report.append(summary);
   const count = byId('problemCount');
@@ -611,7 +607,6 @@ function renderProblems(result, {preview = false, parseErrors = []} = {}) {
   count.textContent = String(shown.length);
   count.dataset.state = state;
   if (!shown.length) {
-    if (!preview) report.append(el('p', 'report-empty', 'Nothing needs your attention. Add a check such as verify(typeI(analysis)) to ask for a guarantee.'));
     return;
   }
   const list = el('ol', 'problems');
@@ -659,7 +654,7 @@ function renderProblems(result, {preview = false, parseErrors = []} = {}) {
     list.append(item);
   }
   report.append(list);
-  if (parseErrors.length && !preview) report.prepend(el('p', 'report-note', 'Some lines could not be read, so their blocks are missing from the canvas.'));
+  if (parseErrors.length && !preview) report.prepend(el('p', 'report-note', 'Unparsed lines are absent from the canvas.'));
 }
 function showResult(result, parsed) {
   setStatus(stateOf(result), statusLabel(result));
@@ -707,7 +702,8 @@ function paintCode(diagnostics = lastShown?.diagnostics || []) {
   const changeNote = byId('changeNote');
   if (changeNote) {
     const count = changes.size;
-    changeNote.textContent = count ? ' · ' + plural(count, 'line') + ' changed from ' + (typeof active?.saved === 'string' ? 'the saved file' : 'the original') : '';
+    changeNote.hidden = !count;
+    changeNote.textContent = count ? plural(count, 'changed line') : '';
   }
   const marks = new Map();
   for (const d of diagnostics) {
@@ -739,10 +735,20 @@ function paintCode(diagnostics = lastShown?.diagnostics || []) {
 }
 function syncScroll() {
   const highlight = byId('highlight');
+  const gutter = byId('gutter');
+  // Native scrollbars shrink the textarea's viewport. Match that viewport so
+  // the other layers can reach the same scroll offsets at the bottom/right.
+  if (sourceBox.clientWidth && sourceBox.clientHeight) {
+    highlight.style.width = sourceBox.clientWidth + 'px';
+    highlight.style.height = sourceBox.clientHeight + 'px';
+    gutter.style.height = sourceBox.clientHeight + 'px';
+  }
   highlight.scrollTop = sourceBox.scrollTop;
   highlight.scrollLeft = sourceBox.scrollLeft;
-  byId('gutter').scrollTop = sourceBox.scrollTop;
+  gutter.scrollTop = sourceBox.scrollTop;
 }
+if (window.ResizeObserver) new window.ResizeObserver(syncScroll).observe(sourceBox);
+window.addEventListener('resize', syncScroll);
 
 // Side panel ----------------------------------------------------------------------
 const TABS = ['problems', 'results', 'code', 'help'];
@@ -779,13 +785,13 @@ function renderHelp(sig) {
   const box = byId('help');
   box.replaceChildren();
   if (!sig) {
-    box.append(el('h2', 'help-title', 'How the studio works'));
+    box.append(el('h2', 'help-title', 'Help'));
     const steps = el('ol', 'help-steps');
     for (const [head, text] of [
-      ['Drag or click a block', 'Pick a block in the palette, then click a glowing input or the canvas. You can also drag it.'],
-      ['Colours show what fits', 'An input only accepts blocks of its own colour. Empty inputs show the type they need.'],
-      ['Click to change', 'Click a value to replace it, a number to type, or a block name for more options.'],
-      ['StatClaim checks every edit', 'Problems appear as red badges on their block and in the Problems tab.'],
+      ['Add blocks', 'Drag from the library, or select a block and click an input.'],
+      ['Connect', 'Inputs accept values of the matching type.'],
+      ['Edit', 'Click a value to replace it. Right-click for actions.'],
+      ['Check', 'Problems update as you edit. Run checks for execution results.'],
     ]) {
       const item = el('li');
       item.append(el('strong', '', head), el('span', '', text));
@@ -808,7 +814,7 @@ function renderHelp(sig) {
       row.append(el('dt', '', key), el('dd', '', text));
       keys.append(row);
     }
-    box.append(keys, el('p', 'help-tip', 'Hover over a block in the palette to read about it here.'));
+    box.append(keys);
     return;
   }
   const head = el('div', 'help-head');
@@ -844,7 +850,7 @@ function renderHelp(sig) {
     }
     box.append(list);
   }
-  if (sig.description) box.append(el('h3', 'help-sub', 'What it does'), el('p', 'help-text', sig.description));
+  if (sig.description) box.append(el('h3', 'help-sub', 'Description'), el('p', 'help-text', sig.description));
   if (sig.contract?.expected_null) box.append(el('h3', 'help-sub', 'Null it supports'), el('p', 'help-text', sig.contract.expected_null));
   if (sig.module) {
     const info = catalog.module_info?.[sig.module];
@@ -856,7 +862,7 @@ function renderHelp(sig) {
     if (info?.support) box.append(el('p', 'help-text muted', info.support));
   }
   if (sig.typed_signature) box.append(el('h3', 'help-sub', 'Signature'), el('pre', 'help-sig', sig.typed_signature));
-  box.append(button('Back to the guide', () => { helpSig = null; renderHelp(null); }, 'btn ghost small'));
+  box.append(button('Help', () => { helpSig = null; renderHelp(null); }, 'btn ghost small'));
 }
 
 // Toasts and banners ---------------------------------------------------------------
@@ -950,7 +956,7 @@ function mount(current, {keepScroll = false} = {}) {
     },
     onHelp: (sig, soft) => showHelp(sig, soft),
     onArm: sig => { palette?.setArmed(sig); armedSig = sig; hint(); },
-    selected: current.selected, onSelect: name => { current.selected = name; hint(); },
+    selected: current.selected, onSelect: name => { current.selected = name; current.goalFocus = name; hint(); updateGoals(); },
     onToast: (message, extra) => toast(message, extra),
     onShowProblems: () => openTab('problems', true),
     onExplain: name => explainFor(current, name),
@@ -965,7 +971,65 @@ function mount(current, {keepScroll = false} = {}) {
   drawMinimap();
   setTimeout(drawMinimap, 450);
   hint();
+  if (document.activeElement === sourceBox) codeGoalFocus();
+  updateGoals();
 }
+function updateGoals(error) {
+  const doc = active;
+  if (!doc) return;
+  const ready = doc.view?.version === generation;
+  renderGoals(byId('goals'), ready ? doc.view.result.goals : null, {
+    focus: doc.goalFocus, pin: doc.goalPin,
+    execution: doc.run?.result?.goal_results,
+    history: doc.run?.previousGoals,
+    stale: doc.run?.source !== doc.source,
+    running: Boolean(doc.running), updating: !ready, showRun: false, error,
+    onPin: id => { doc.goalPin = id; updateGoals(); },
+    onReveal: span => { selectSpan(span); codeGoalFocus(); },
+    onRun: () => runChecks(),
+  });
+}
+function codeGoalFocus() {
+  if (!active || active.view?.version !== generation) return;
+  const position = caretPosition();
+  // DOM selections use UTF-16; compiler spans count Unicode code points.
+  const line = sourceBox.value.split('\n')[position.line] || '';
+  position.character = Array.from(line.slice(0, position.character)).length;
+  const contains = span => {
+    const start = span.line - 1, end = span.end_line - 1;
+    return position.line >= start && position.line <= end &&
+      (position.line !== start || position.character >= span.column - 1) &&
+      (position.line !== end || position.character <= span.end_column - 1);
+  };
+  const goals = active.view.result.goals;
+  const focus = goals?.declarations.find(d => contains(d.source))?.name ||
+    goals?.requests.find(g => contains(g.source))?.id || null;
+  if (active.goalFocus !== focus) { active.goalFocus = focus; updateGoals(); }
+}
+byId('toggleGoals').addEventListener('click', () => {
+  const collapsed = byId('goalPane').classList.toggle('collapsed');
+  byId('toggleGoals').setAttribute('aria-expanded', String(!collapsed));
+  byId('goals').hidden = collapsed;
+});
+function sizeGoals(percent) {
+  const value = Math.round(Math.max(20, Math.min(75, percent)));
+  byId('side').style.setProperty('--goals-size', value + '%');
+  byId('goalResizer').setAttribute('aria-valuenow', String(value));
+}
+byId('goalResizer').addEventListener('pointerdown', event => {
+  event.preventDefault();
+  const side = byId('side').getBoundingClientRect();
+  const move = e => sizeGoals(100 * (side.bottom - e.clientY) / side.height);
+  const stop = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', stop); };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', stop);
+});
+byId('goalResizer').addEventListener('keydown', event => {
+  if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  sizeGoals(event.key === 'Home' ? 20 : event.key === 'End' ? 75 :
+    Number(byId('goalResizer').getAttribute('aria-valuenow')) + (event.key === 'ArrowUp' ? 5 : -5));
+});
 // The palette hints the blocks that take the selected stack's value, or what an armed
 // palette block makes. Python finds them by building each block, so they match the compiler.
 let armedSig = null;
@@ -1183,7 +1247,8 @@ const hasChecks = doc => doc?.view?.parsed.statements.some(function visit(node) 
   const expression = node.expression || node;
   return (expression.kind === 'Call' && Object.hasOwn(catalog.operations, expression.label)) || (expression.children || []).some(visit);
 });
-const canRun = doc => Boolean(doc?.view) && !doc.view.result.diagnostics.some(d => d.severity === 'error') && hasChecks(doc);
+const canRun = doc => Boolean(doc?.view) && !doc.view.result.diagnostics.some(d => d.severity === 'error') &&
+  (hasChecks(doc) || Boolean(doc.view.result.goals?.declarations.length));
 function resultsFor(doc) {
   if (doc.running) return {running: true};
   if (!doc.run) return null;
@@ -1204,7 +1269,7 @@ function runButton() {
   const glyph = go.querySelector('svg');
   if (glyph?.dataset.kind !== (guide ? 'guide' : 'run')) glyph?.replaceWith(icon(guide ? 'target' : 'play'));
   go.querySelector('svg')?.setAttribute('data-kind', guide ? 'guide' : 'run');
-  go.title = active?.running ? 'Running the checks' : guide ? 'Go to the next problem (F8)' : !hasChecks(active) ? 'Add a check such as verify(typeI(analysis)) to run it' :
+  go.title = active?.running ? 'Running the checks' : guide ? 'Go to the next problem (F8)' : !hasChecks(active) ? 'Check whole-design validity (⌘↵)' :
     'Run every check in this study (⌘↵)' + (capabilities.lean ? '' : '. Proofs need Lean, which this studio cannot run.');
 }
 // Visits the problems in file order: an empty input opens its chooser, anything else shows its block.
@@ -1249,14 +1314,8 @@ async function runChecks() {
     const label = outcome(request).label.split(/[,;]/)[0];
     counts[label] = (counts[label] || 0) + 1;
   }
-  toast(doc.run.error ? 'The run failed: ' + doc.run.error : Object.entries(counts).map(([label, n]) => n + ' × ' + label.replace(/^./, ch => ch.toLowerCase())).join(' · ') || 'Nothing to run');
-  // The first run with a proof it could not build explains why, once per visit.
-  const unproved = doc.run.result.requests.filter(request => request.status === 'needs_lean').length;
-  if (unproved) {
-    let seen = false;
-    try { seen = Boolean(window.sessionStorage.getItem(leanHelpKey)); window.sessionStorage.setItem(leanHelpKey, '1'); } catch { /* optional */ }
-    if (!seen) openLeanHelp(unproved);
-  }
+  toast(doc.run.error ? 'The run failed: ' + doc.run.error : Object.entries(counts).map(([label, n]) => n + ' × ' + label.replace(/^./, ch => ch.toLowerCase())).join(' · ') || 'Design checks complete');
+
 }
 // What the run's one Lean build of the whole study shows, as `statclaim report --lean` says it:
 // the contract facts Lean decides, what it refutes and what is not in Lean yet. Each claim's
@@ -1275,7 +1334,7 @@ function leanSection(run, stale) {
       section.append(el('p', 'results-lean-summary', result.error));
       return section;
     }
-    section.append(el('p', 'results-lean-summary', 'Lean did not check this study, though StatClaim\'s contract check accepts it. This disagreement is a defect; please report it.'));
+    section.append(el('p', 'results-lean-summary', 'Lean rejected the contract check.'));
     const said = disclosure('What Lean said');
     said.append(el('pre', 'results-lean-error', result.error));
     section.append(said);
@@ -1285,15 +1344,14 @@ function leanSection(run, stale) {
   const facts = result.contract_facts.length;
   const omitted = result.unproved || [];
   const computed = (run.result.requests || []).some(request => request.status === 'calculated' || request.status === 'simulated');
-  section.append(el('p', 'results-lean-summary', 'One Lean build checked the whole study: ' + plural(facts, 'contract fact') +
-    (facts === 1 ? ' holds' : ' hold') + (claims.length ? ', and ' + plural(claims.length, 'claim') + (claims.length === 1 ? ' follows from the premises its proof uses.' : ' follow from the premises their proofs use.') : '.') +
-    (omitted.length ? ' Lean did not prove ' + plural(omitted.length, 'claim') + ', so ' + (omitted.length === 1 ? 'it stays' : 'they stay') + ' open.' : '') +
-    (computed ? ' Calculated and simulated values are not proved in Lean.' : '')));
+  section.append(el('p', 'results-lean-summary', plural(facts, 'contract fact') + ' checked' + (claims.length ? ' · ' + plural(claims.length, 'claim') + ' checked' : '') +
+    (omitted.length ? ' · ' + plural(omitted.length, 'open claim') : '') +
+    (computed ? ' · Numerical results not proved in Lean' : '')));
   for (const claim of claims.filter(claim => claim.python !== claim.grade)) {
     const row = el('p', 'results-note results-lean-python');
     const chip = button(claim.name || claim.claim, () => reveal(claim.source), 'use-chip');
     chip.title = 'Show ' + claim.claim + ' on the canvas, line ' + claim.source.line;
-    row.append(chip, ' Lean grades it ' + claim.grade + ', but StatClaim\'s contract check grades it ' + claim.python + '. This disagreement is a defect; please report it.');
+    row.append(chip, ' Grade mismatch: Lean ' + claim.grade + ' · StatClaim ' + claim.python);
     section.append(row);
   }
   for (const [name, reason] of Object.entries(result.refuted || {})) {
@@ -1358,6 +1416,7 @@ function mergeRun(previous, source, fresh) {
   }
   return {
     source, seconds: previous.seconds, recalculated: true, outdated,
+    previousGoals: previous.previousGoals || previous.result?.goal_results,
     result: {...fresh, requests, values, status: kept ? previous.result.status : fresh.status,
       run_directory: kept ? previous.result.run_directory : null, certificate_issued: kept && previous.result.certificate_issued,
       lean: kept && previous.result.lean ? {...previous.result.lean, outdated: true} : null},
@@ -1391,7 +1450,7 @@ function renderResults(focus) {
     card.dataset.tone = 'running';
     card.append(el('span', 'run-spinner'));
     const words = el('div', 'report-words');
-    words.append(el('strong', '', 'Running the checks…'), el('span', '', 'Proofs are built and checked in Lean, which can take 10 to 30 seconds.'));
+    words.append(el('strong', '', 'Running…'));
     card.append(words);
     box.append(card, el('div', 'run-bar wide'));
     return;
@@ -1399,7 +1458,7 @@ function renderResults(focus) {
   if (!run) {
     badge.hidden = true;
     const empty = el('div', 'results-empty');
-    empty.append(el('strong', '', 'Nothing has been run yet.'), el('p', '', 'Run the checks to see what this study establishes and how strong the evidence is.'));
+    empty.append(el('strong', '', 'Not run'));
     const go = button('', () => runChecks(), 'btn primary');
     go.append(icon('play'), 'Run checks');
     go.disabled = !canRun(active);
@@ -1412,7 +1471,9 @@ function renderResults(focus) {
       row.append(term, el('dd', '', info.meaning));
       legend.append(row);
     }
-    empty.append(el('h3', 'help-sub', 'Evidence grades'), legend);
+    const grades = disclosure('Evidence grades');
+    grades.append(legend);
+    empty.append(grades);
     box.append(empty);
     return;
   }
@@ -1422,10 +1483,12 @@ function renderResults(focus) {
   const status = run.error ? 'error' : run.result.status;
   const head = el('section', 'results-head');
   const unproved = requests.filter(request => request.status === 'needs_lean').length;
-  const meaning = unproved ? plural(unproved, 'check') + (unproved === 1 ? ' needs' : ' need') + ' Lean to build ' + (unproved === 1 ? 'its proof' : 'their proofs') + '; everything else ran.' :
+  const meaning = unproved ? plural(unproved, 'check') + (unproved === 1 ? ' needs' : ' need') + ' Lean' :
     catalog.program_statuses?.[status] || statusText(status);
-  head.append(outcomeBadge({status: run.error ? 'backend_error' : status}, 'outcome big'),
-    el('p', 'results-status', run.error || meaning));
+  const resultBadge = outcomeBadge({status: run.error ? 'backend_error' : status}, 'outcome big');
+  resultBadge.title = meaning;
+  head.append(resultBadge);
+  if (run.error || unproved) head.append(el('p', 'results-status', run.error || meaning));
   const tones = new Map();
   for (const request of requests) {
     const info = outcome(request);
@@ -1451,7 +1514,7 @@ function renderResults(focus) {
   box.append(head);
   if (!stale && run.recalculated && requests.some(request => request.outdated)) {
     const note = el('div', 'results-stale');
-    note.append(icon('alert'), el('span', '', 'Calculations follow your last edit. The other checks are from before it; run again to bring them up to date.'));
+    note.append(icon('alert'), el('span', '', 'Calculations updated · Other checks are stale'));
     const again = button('Run again', () => runChecks(), 'btn small');
     again.disabled = !canRun(active);
     note.append(again);
@@ -1459,7 +1522,7 @@ function renderResults(focus) {
   }
   if (stale) {
     const note = el('div', 'results-stale');
-    note.append(icon('alert'), el('span', '', 'The study changed after this run. These results describe the earlier version.'));
+    note.append(icon('alert'), el('span', '', 'Stale results · Source changed'));
     const again = button('Run again', () => runChecks(), 'btn small');
     again.disabled = !canRun(active);
     note.append(again);
@@ -1501,14 +1564,14 @@ function renderResults(focus) {
     }
     if (info.weakest) {
       const weak = el('p', 'result-weak');
-      weak.append(icon('alert'), el('span', '', 'Only as strong as its weakest part: ' + info.weakest.grade + ' (' + info.weakest.parts.join(', ') + ').'));
+      weak.append(icon('alert'), el('span', '', 'Weakest evidence: ' + info.weakest.grade + ' (' + info.weakest.parts.join(', ') + ').'));
       panel.append(weak);
     }
     // A proof that needs Lean says so in its headline, and the button below says what to do.
     if (request.message && !['verified', 'conditional', 'cited', 'declared', 'calculated', 'simulated', 'needs_lean'].includes(request.status)) panel.append(messageBlock(request.message, 'result-message'));
     if (request.status === 'needs_lean') {
       const way = button('', () => openLeanHelp(), 'btn small lean-help-btn');
-      way.append(icon('lock'), el('span', '', 'How to get a proof'));
+      way.append(icon('lock'), el('span', '', 'Set up Lean'));
       panel.append(way);
     }
     // The decision is already in the line above the numbers.
@@ -1565,16 +1628,16 @@ function renderResults(focus) {
     }
     // Why the subject fits its contract, fetched when opened.
     if (request.subject) {
-      const why = disclosure('Why ' + request.subject + ' fits', 'result-why');
+      const why = disclosure('Contract: ' + request.subject, 'result-why');
       why.addEventListener('toggle', async () => {
         if (!why.open || why.dataset.loaded) return;
         why.dataset.loaded = 'true';
-        const wait = el('p', 'results-note', 'Asking StatClaim…');
+        const wait = el('p', 'results-note', 'Loading…');
         why.append(wait);
         try {
           const entries = await explainFor(doc, request.subject);
           wait.remove();
-          if (!entries.length) why.append(el('p', 'results-note', 'There is no contract to explain for ' + request.subject + '.'));
+          if (!entries.length) why.append(el('p', 'results-note', 'No contract for ' + request.subject));
           for (const item of entries) why.append(derivationView(item));
         } catch (error) { wait.textContent = error.message; }
       });
@@ -1636,6 +1699,7 @@ function schedule(delay = 240) {
   request?.abort();
   const version = ++generation;
   const current = active;
+  updateGoals();
   host.inert = true;
   host.classList.add('busy');
   setStatus('pending', 'Checking…');
@@ -1675,6 +1739,7 @@ function schedule(delay = 240) {
       report.textContent = error.message;
       setBanner(error.message, ['Retry', () => schedule(0)]);
       openTab('code');
+      updateGoals(error.message);
     }
   }, delay);
 }
@@ -1810,6 +1875,7 @@ sourceBox.addEventListener('input', () => {
   else closeCompletion();
 });
 sourceBox.addEventListener('scroll', syncScroll, {passive: true});
+for (const event of ['click', 'keyup', 'select']) sourceBox.addEventListener(event, codeGoalFocus);
 sourceBox.addEventListener('keydown', event => {
   if (completion) {
     const moves = {ArrowDown: 1, ArrowUp: -1};
@@ -1912,14 +1978,14 @@ function zoomToFit() {
   canvas?.relayout();
 }
 byId('zoomFit').addEventListener('click', zoomToFit);
-// Readings: what each value says in words, under its stack. On by default.
+// Descriptions are optional; saved preferences still apply.
 const readingsKey = 'statclaim.studio.readings.v1';
-let showReadings = true;
-try { showReadings = window.localStorage.getItem(readingsKey) !== 'off'; } catch { /* optional */ }
+let showReadings = false;
+try { showReadings = window.localStorage.getItem(readingsKey) === 'on'; } catch { /* optional */ }
 function paintReadings() {
   host.classList.toggle('hide-readings', !showReadings);
   byId('showReadings').setAttribute('aria-pressed', String(showReadings));
-  byId('showReadings').title = showReadings ? 'Hide what each value says in words' : 'Show what each value says in words';
+  byId('showReadings').title = showReadings ? 'Hide descriptions' : 'Show descriptions';
 }
 paintReadings();
 byId('showReadings').addEventListener('click', () => {
@@ -1965,9 +2031,8 @@ function openLeanHelp(unproved = 0) {
   close.setAttribute('aria-label', 'Close');
   close.append(icon('x'));
   head.append(icon('lock', 'icon lean-mark'), heading, close);
-  const lead = el('p', 'lean-lead', (unproved ? plural(unproved, 'check') + ' in this study ' + (unproved === 1 ? 'needs' : 'need') + ' a proof. ' : '') +
-    (web ? 'This studio runs StatClaim in your browser: it checks studies as you edit, reads them in words, and runs calculations, simulations and cited checks. It cannot run Lean, which builds the formal proofs behind verify(...).'
-      : 'Lean is not installed in this checkout, so verify(...) checks cannot build their proofs. Everything else runs as usual.'));
+  const lead = el('p', 'lean-lead', (unproved ? plural(unproved, 'check') + (unproved === 1 ? ' needs' : ' need') + ' Lean. ' : '') +
+    (web ? 'Use a local studio or Codespaces for Lean verification.' : 'Install Lean to run verification.'));
   const ways = el('div', 'lean-ways');
   function way(titleText, steps, recommended) {
     const card = setFamily(el('article', 'lean-way'), 'VerificationResult');
@@ -1992,18 +2057,18 @@ function openLeanHelp(unproved = 0) {
   if (links.codespaces) {
     way('The full studio in Codespaces', [
       [el('span', '', 'Save this study. '), button('Save .stat', () => save(), 'btn small')],
-      [el('span', '', 'Open StatClaim in a Codespace. The first setup takes a few minutes; then the studio opens in its own tab. '), link('Open Codespaces', links.codespaces)],
-      'In that studio, choose Open, pick the saved file and press Run checks.',
+      [el('span', '', 'Open StatClaim in Codespaces. '), link('Open Codespaces', links.codespaces)],
+      'Open the saved .stat file and run checks.',
     ], web);
   }
   way(web ? 'On your computer' : 'In this checkout', web ? [
     [el('span', '', 'Install uv, elan and Node.js, clone StatClaim and run make setup. '), ...(links.install ? [link('Install steps', links.install)] : [])],
     'Start the studio with uv run --locked python studio/server.py, open the saved file and run its checks.',
   ] : [
-    'Run make setup here. It installs Lean and Mathlib, which take several GB.',
+    'Run make setup to install Lean and Mathlib.',
     'Restart the studio, then press Run checks.',
   ], !web);
-  box.append(head, lead, ways, el('p', 'lean-foot', 'Checks without proofs give the same results everywhere; only verify(...) needs Lean.'));
+  box.append(head, lead, ways);
   back.append(box);
   back.addEventListener('click', event => { if (event.target === back) closeLeanHelp(); });
   back.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeLeanHelp(); } });
@@ -2049,7 +2114,7 @@ function commands() {
   add('View', 'Collapse all', () => canvas?.foldAll(true));
   add('View', 'Expand all', () => canvas?.foldAll(false));
   add('View', showWires ? 'Hide links between blocks' : 'Show links between blocks', () => byId('showLinks').click());
-  add('View', showReadings ? 'Hide readings' : 'Show readings', () => byId('showReadings').click(), {hint: 'what each value says in words'});
+  add('View', showReadings ? 'Hide descriptions' : 'Show descriptions', () => byId('showReadings').click(), {hint: 'block descriptions'});
   add('View', 'Toggle side panel', () => byId('togglePanel').click());
   for (const tab of TABS) add('View', 'Show ' + tab, () => openTab(tab, true));
   add('View', 'Zoom in', () => byId('zoomIn').click());

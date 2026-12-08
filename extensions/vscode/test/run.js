@@ -13,7 +13,9 @@ runTests({
   vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH || localCode,
   extensionDevelopmentPath: path.resolve(__dirname, '..'),
   extensionTestsPath: path.join(__dirname, 'suite.js'),
-  extensionTestsEnv: { STATCLAIM_TEST_ROOT: root },
+  // VS Code can filter individual inherited Git config values while retaining
+  // their count. The isolated host needs none of the launcher’s inline config.
+  extensionTestsEnv: { STATCLAIM_TEST_ROOT: root, GIT_CONFIG_COUNT: '0' },
   launchArgs: [root, '--disable-extensions', '--disable-workspace-trust',
     '--skip-welcome', '--skip-release-notes', '--user-data-dir=' + profile]
 }).catch(error => { console.error(error); process.exitCode = 1; });

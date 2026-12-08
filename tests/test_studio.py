@@ -196,6 +196,29 @@ def test_explain_returns_checked_derivations():
     assert editor.explain_document(Source("let x = 1 +", "x.stat"))["entries"] == []
 
 
+def test_goals_endpoint_matches_compilation_and_resolves_cursor_context():
+    text = (ROOT / "examples/goal_view.stat").read_text()
+    compiled = editor.compile_document(Source(text, "goals.stat"))
+    at = text[: text.index("let bound_check")]
+    line = at.count("\n")
+    for backend in (editor.BROWSER, editor.Backend("server", ROOT, True)):
+        status, goals = editor.handle(
+            "POST",
+            "goals",
+            {
+                "source": text,
+                "name": "goals.stat",
+                "line": line,
+                "character": 4,
+            },
+            backend,
+        )
+        assert status == 200
+        assert goals["source_sha256"] == compiled["goals"]["source_sha256"]
+        assert goals["focus"] == "bound_check"
+        assert [g["operation"] for g in goals["requests"]] == ["verify", "calculate", "simulate"]
+
+
 def test_hints_follow_the_compiler_not_only_the_types():
     text = (ROOT / "examples/cited_power.stat").read_text()
 

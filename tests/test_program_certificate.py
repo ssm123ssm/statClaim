@@ -274,7 +274,7 @@ def test_a_check_that_only_calculates_still_builds_the_program_in_lean(tmp_path,
 
     def issue(inputs, *, project, output, timeout):
         built.append(output)
-        return {"certificate_id": "issued", "claims": []}, output
+        return {"certificate_id": "issued", "claims": [], "inputs": inputs}, output
 
     monkeypatch.setattr("statclaim.language_runner.lean_available", lambda project: True)
     monkeypatch.setattr("statclaim.program_evidence.certify_program", issue)
@@ -285,6 +285,7 @@ def test_a_check_that_only_calculates_still_builds_the_program_in_lean(tmp_path,
         "status": "checked",
         "certificate_directory": str(tmp_path / "run/lean"),
         "contract_facts": 4,
+        "outside_lean": {},
     }
     # Lean checked the declarations; the values are still only calculated.
     assert report["status"] == "calculated" and report["backend_invoked"]

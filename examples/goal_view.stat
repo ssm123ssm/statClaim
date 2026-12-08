@@ -1,0 +1,25 @@
+# Explore whole-design validity, verification, calculation and simulation in Goals.
+use models.two_arm_binomial
+use models.two_arm_continuous
+use sampling
+use tests.fisher
+use tests.t
+use planning
+
+# Pin bound_check, then change alpha or replace fixed with adaptive.
+let responders = two_arm_binomial(n_control=5, n_treatment=5)
+let design = fixed(model=responders)
+let null = equal_proportions(model=responders)
+let analysis = fisher(design=design, null=null, alpha=1/20)
+let error_bound = typeI(analysis)
+let bound_check = verify(error_bound)
+
+let counts = observe(analysis=analysis, control_successes=0, treatment_successes=4)
+let observed = calculate(result(counts))
+
+# This guarantee is cited; simulation supplies an estimate with Monte Carlo uncertainty.
+let scores = two_arm_continuous(n_control=40, n_treatment=40)
+let score_test = t_test(design=fixed(model=scores), null=equal_means(model=scores), alpha=1/20)
+let expected = mean_difference(value=5, sd=10)
+let target = power_target(at=expected, minimum=4/5, maximum_typeI=1/20)
+let estimated = simulate(meets(analysis=score_test, target=target), seed=2026, runs=1000)

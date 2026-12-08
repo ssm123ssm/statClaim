@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c55d8'/%3E%3Cpath d='M9 17l5 5 9-11' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="studio.css">
   <link rel="stylesheet" href="document.css">
+  <link rel="stylesheet" href="goals.css">
 </head>
 <body>
   <div class="app" id="app">
@@ -19,7 +20,7 @@
         <label class="sr-only" for="lesson">Open a study</label>
         <select id="lesson" disabled></select>
       </div>
-      <button id="commandButton" class="cmd-btn" type="button" title="Command palette (⌘K)"><span class="cmd-long">Search and commands</span><span class="cmd-short">Search</span><kbd>⌘K</kbd></button>
+      <button id="commandButton" class="cmd-btn" type="button" title="Command palette (⌘K)"><span class="cmd-long">Commands</span><span class="cmd-short">Search</span><kbd>⌘K</kbd></button>
       <div class="tb-group" role="group" aria-label="History">
         <button id="undo" class="icon-btn" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled></button>
         <button id="redo" class="icon-btn" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled></button>
@@ -28,7 +29,7 @@
       </div>
       <span class="tb-spacer"></span>
       <div class="tb-group" role="group" aria-label="File">
-        <button id="newDoc" class="btn new-study" type="button" title="New study from a design" disabled><span class="lbl">New study</span></button>
+        <button id="newDoc" class="btn new-study" type="button" title="New study" disabled><span class="lbl">New study</span></button>
         <label class="btn ghost file-button" title="Open a .stat file"><span class="lbl">Open</span><input id="openFile" type="file" accept=".stat,text/plain" disabled></label>
         <button id="download" class="btn primary" type="button" title="Save .stat (⌘S)" disabled>Save<span class="lbl"> .stat</span></button>
       </div>
@@ -59,9 +60,9 @@
       <div id="minimap" class="minimap" aria-label="Overview of the whole study; click to scroll there" title="Overview: click or drag to scroll" hidden></div>
       <div class="canvas-tools" role="toolbar" aria-label="Canvas">
         <button id="showLinks" class="icon-btn" type="button" aria-label="Show links between blocks" aria-pressed="false"></button>
-        <button id="showReadings" class="icon-btn" type="button" aria-label="Show what each value says in words" aria-pressed="true"></button>
-        <button id="arrangeFlow" class="icon-btn" type="button" aria-label="Arrange by flow" title="Arrange by flow: each value to the right of what it uses"></button>
-        <button id="cleanUp" class="icon-btn" type="button" aria-label="Clean up blocks" title="Clean up blocks: one column in file order"></button>
+        <button id="showReadings" class="icon-btn" type="button" aria-label="Show descriptions" aria-pressed="false"></button>
+        <button id="arrangeFlow" class="icon-btn" type="button" aria-label="Arrange by flow" title="Arrange by flow"></button>
+        <button id="cleanUp" class="icon-btn" type="button" aria-label="Clean up blocks" title="Arrange in file order"></button>
         <button id="collapseAll" class="icon-btn" type="button" aria-label="Collapse all" title="Collapse all"></button>
         <button id="expandAll" class="icon-btn" type="button" aria-label="Expand all" title="Expand all"></button>
         <span class="tools-sep"></span>
@@ -73,7 +74,7 @@
       </div>
     </main>
 
-    <aside class="side" id="side" aria-label="Problems, code and help">
+    <aside class="side" id="side" aria-label="Problems, code, help and goals">
       <div class="side-resizer" id="sideResizer" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0" title="Drag to resize"></div>
       <div class="tabs" role="tablist" aria-label="Side panel">
         <button role="tab" type="button" id="tab-problems" aria-controls="panel-problems" aria-selected="true">Problems <span id="problemCount" class="count" hidden>0</span></button>
@@ -89,7 +90,7 @@
         <div id="results"></div>
       </section>
       <section id="panel-code" class="tab-panel" role="tabpanel" aria-labelledby="tab-code" hidden>
-        <p class="panel-note">The .stat source. Blocks update as you type.<span id="changeNote"></span></p>
+        <p class="panel-note" id="changeNote" hidden></p>
         <div class="code">
           <div class="gutter" id="gutter" aria-hidden="true"></div>
           <div class="code-area">
@@ -101,16 +102,22 @@
       <section id="panel-help" class="tab-panel" role="tabpanel" aria-labelledby="tab-help" hidden>
         <div id="help"></div>
       </section>
+      <section id="goalPane" class="goal-pane">
+        <div id="goalResizer" class="goal-resizer" role="separator" aria-orientation="horizontal" aria-label="Resize goals" aria-valuemin="20" aria-valuemax="75" aria-valuenow="44" tabindex="0"></div>
+        <button id="toggleGoals" class="goal-toggle" type="button" aria-expanded="true" aria-controls="goals">Goals</button>
+        <div id="goals" aria-label="Specification goals"></div>
+      </section>
     </aside>
   </div>
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <p id="notice" class="sr-only" role="status"></p>
   <noscript>The study editor needs JavaScript to display blocks.</noscript>
   <script type="module">
-    import('./editor.js').catch(() => {
+    import('./editor.js').catch(error => {
+      console.error(error);
       const report = document.getElementById('report');
       report.dataset.state = 'error';
-      report.textContent = 'The editor files could not load. Reload this page; if you run the studio yourself, restart it with .venv/bin/python studio/server.py first.';
+      report.textContent = 'Editor failed to load. Reload the page.';
     });
   </script>
 </body>

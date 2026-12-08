@@ -78,21 +78,21 @@ function seal(evidence) {
 
 // One question per step. Each step wears the colour of the block it mostly shapes.
 const STEPS = {
-  kind: {label: 'Design', title: 'Which design?'},
-  outcome: {label: 'Outcome', family: 'study', title: 'What do you measure in each participant?'},
-  question: {label: 'Question', family: 'null', title: 'What do you want to know?'},
-  test: {label: 'Test', family: 'analysis', title: 'How will you randomise and test?'},
+  kind: {label: 'Design', title: 'Study design'},
+  outcome: {label: 'Outcome', family: 'study', title: 'Outcome'},
+  question: {label: 'Question', family: 'null', title: 'Hypothesis'},
+  test: {label: 'Test', family: 'analysis', title: 'Assignment and test'},
   size: {label: 'Size', family: 'design', title: 'How many participants?'},
   outcomes: {label: 'Outcomes', family: 'study', title: 'Which outcomes?'},
-  procedure: {label: 'Sharing', family: 'family', title: 'How is the level shared?'},
+  procedure: {label: 'Sharing', family: 'family', title: 'Multiplicity'},
   looks: {label: 'Looks', family: 'design', title: 'When do you look?'},
   aim: {label: 'Question', family: 'null', title: 'What do you want to know about the rate?'},
-  rule: {label: 'Rule', family: 'design', title: 'How does it decide?'},
+  rule: {label: 'Rule', family: 'design', title: 'Decision rule'},
   stages: {label: 'Stages', family: 'planning', title: 'Which stages?'},
-  topic: {label: 'Topic', family: 'study', title: 'What are you studying?'},
-  sampling: {label: 'Sampling', family: 'design', title: 'How were participants sampled?'},
+  topic: {label: 'Topic', family: 'study', title: 'Study'},
+  sampling: {label: 'Sampling', family: 'design', title: 'Sampling'},
   analysis: {label: 'Test', family: 'analysis', title: 'Which test?'},
-  power: {label: 'Power', family: 'planning', title: 'How strict, and what else?'},
+  power: {label: 'Power', family: 'planning', title: 'Level and planning'},
   name: {label: 'Name', family: 'run', title: 'Name your study'},
 };
 const ROUTES = {
@@ -335,13 +335,13 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
     page.append(hat, panel);
     pages[key] = {page, panel, hat};
   }
-  const levelRow = part(heading('Level: the chance of a false positive'),
+  const levelRow = part(heading('Significance level (α)'),
     segments('alpha', LEVELS, value => { state.alpha = value; state.alphaChosen = true; paint(); }));
   const levelSlot = () => el('div', 'wizard-level-slot');
 
   // Design: search, the five families, and the cards of one family or of the search.
   const search = el('input', 'wizard-search-input');
-  Object.assign(search, {type: 'search', placeholder: 'Search designs: cluster, interim, survey, matched…', spellcheck: false, autocomplete: 'off'});
+  Object.assign(search, {type: 'search', placeholder: 'Search designs', spellcheck: false, autocomplete: 'off'});
   search.setAttribute('aria-label', 'Search designs');
   search.addEventListener('input', () => paint());
   const searchBox = el('label', 'wizard-search');
@@ -400,7 +400,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
   const betterBox = el('div', 'wizard-part');
   const questionBox = el('div', 'wizard-part');
   const whyNote = note('');
-  const marginRow = row('Margin', pill('margin', {label: 'Margin'}), 'In the outcome\'s units; for yes or no, a difference in proportions.');
+  const marginRow = row('Margin', pill('margin', {label: 'Margin'}), 'Outcome units; proportions for binary outcomes.');
   pages.question.panel.append(betterBox, questionBox, whyNote, marginRow);
   const unitBox = part(heading('Who is randomised?'), segments('unit', {
     participants: {label: 'Participants', glyph: 'participants'}, clusters: {label: 'Whole clusters', detail: 'clinics, schools', glyph: 'clusters'}}, pick('unit')));
@@ -409,8 +409,8 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
   const schemeBox = part(heading('How was it randomised?'), segments('scheme', {
     complete: {label: 'Completely'}, stratified: {label: 'In 2 strata'}, blocked: {label: 'In blocks'}}, pick('scheme')),
   blocksLine, segments('draws', {every: {label: 'Count every split'}, draws: {label: 'Draw 9,999 splits', detail: 'Monte Carlo'}}, pick('draws')));
-  const declaredBox = rows(row('Method', pill('method', {wide: true, label: 'Method'}), 'What the test is.'),
-    row('Reference', pill('reference', {wide: true, label: 'Reference'}), 'Optional: where it is specified.'));
+  const declaredBox = rows(row('Method', pill('method', {wide: true, label: 'Method'}), 'Test specification'),
+    row('Reference', pill('reference', {wide: true, label: 'Reference'}), 'Optional citation'));
   pages.test.panel.append(unitBox, testBox, schemeBox, declaredBox);
   const trialSizes = el('div', 'wizard-part');
   const trialAlso = el('div', 'wizard-part');
@@ -427,7 +427,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
     paint();
   }, 'btn ghost small wizard-add');
   addEndpoint.append(icon('plus'), 'Add an outcome');
-  pages.outcomes.panel.append(endpointRows, addEndpoint, note('All are measured on the same participants, so they share one assignment.'));
+  pages.outcomes.panel.append(endpointRows, addEndpoint, note('Shared participants and assignment'));
   const procedureNote = note('');
   pages.procedure.panel.append(tiles('procedure', Object.fromEntries(Object.entries(PROCEDURES).map(([k, v]) =>
     [k, {...v, evidence: k === 'graphical' ? 'cited' : k === 'fixed_sequence' ? 'conditional' : undefined}])), pick('procedure')), procedureNote);
@@ -464,10 +464,10 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
       ...(state.interimAdd === 'none' ? [] : kind === 'binary' ? [rows(
         row('Control rate', pill('pControl', {label: 'Control response rate'}), 'The response rate you expect without treatment.'),
         row('Treatment rate', pill('pTreatment', {label: 'Treatment response rate'}), 'And with it.')),
-      note('Power, the chance of stopping at the look and the expected size are summed exactly.')] : [rows(
+      note('Exact power, stopping probability and expected size')] : [rows(
         row('Expected difference', pill('effect', {label: 'Expected difference'}), 'Treatment minus control.'),
         row('Standard deviation', pill('sd', {label: 'Standard deviation'}), 'Of one participant\'s outcome.')),
-      note('Power, the chance of stopping at the look and the expected size are simulated.')])]);
+      note('Simulated power, stopping probability and expected size')])]);
   }
 
   // One group: what is asked, and the numbers.
@@ -502,7 +502,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
   const scalesBox = el('div', 'wizard-part');
   pages.topic.panel.append(
     sentence('Are', pill('exposure', {wide: true, label: 'Exposure'}), 'and', pill('named', {wide: true, label: 'Outcome'}), 'associated?'),
-    scalesBox, note('Name the exposure and the outcome in a few plain words. A test speaks of association, not of an effect of the exposure.'));
+    scalesBox, note('Association estimates; no causal effect assumed.'));
   const populationBox = part(segments('population', {
     groups: {label: 'Two groups', detail: 'exposed and unexposed, recruited', glyph: 'groups'},
     population: {label: 'One population', detail: 'sampled, exposure measured', glyph: 'population'}},
@@ -559,7 +559,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
   side.setAttribute('aria-label', 'The blocks this study will have');
   const stack = el('div', 'wizard-stack');
   const grade = el('p', 'wizard-grade');
-  side.append(el('span', 'wizard-label', 'Your blocks'), stack, grade, el('p', 'wizard-note', 'Every block can be changed afterwards.'));
+  side.append(el('span', 'wizard-label', 'Blocks'), stack, grade);
   const main = el('div', 'wizard-main');
   main.append(steps, side);
   const problem = el('p', 'wizard-problem');
@@ -798,8 +798,8 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
     familyTabs.classList.toggle('searching', searching);
     const family = FAMILIES.find(x => x.id === tab);
     const designs = DESIGNS.filter(d => d.family === tab).length;
-    familyNote.textContent = searching ? (shown ? shown + ' of ' + DESIGNS.length + ' designs' : '') : designs + ' designs · ' + family.detail;
-    nothing.textContent = searching && !shown ? 'No design matches. Try cluster, interim, survey, matched or Bayesian.' : '';
+    familyNote.textContent = searching ? (shown ? shown + ' of ' + DESIGNS.length + ' designs' : '') : designs + ' designs';
+    nothing.textContent = searching && !shown ? 'No matches' : '';
     nothing.hidden = !nothing.textContent;
     pages.kind.page.dataset.family = searching ? familyOf(design().family) : family.family;
   }
@@ -827,7 +827,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
       const entries = Object.fromEntries(tests.map(id => [id, {...TRIAL_TESTS[id], glyph: {randomisation_test: 'dice', declared_test: 'pencil', logistic_regression: 'adjust', cluster_t_test: 'clusters'}[id] || 'differ'}]));
       const alone = tests.length === 1 && tests[0] === 'declared_test';
       return [heading('Which test?'), tiles('test', entries, pick('test')),
-        ...(alone ? [note('StatClaim has no test for this question with this assignment: declare yours.')] : [])];
+        ...(alone ? [note('No built-in test for this assignment and hypothesis.')] : [])];
     });
     schemeBox.hidden = state.test !== 'randomisation_test';
     blocksLine.hidden = state.scheme !== 'blocked';
@@ -912,7 +912,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
           ...(kinds.has('continuous') ? [row('Expected difference', pill('effect', {label: 'Expected difference'}), 'For each measured outcome.'),
             row('Standard deviation', pill('sd', {label: 'Standard deviation'}), 'Of one participant\'s outcome.')] : []),
           row('Correlation', pill('correlation', {label: 'Correlation between outcomes'}), 'How strongly the outcomes move together in one participant, from 0 to below 1.')),
-        note('Each outcome\'s power, the chance of rejecting any and all, simulated with the family\'s procedure.')] : [])]);
+        note('Simulated marginal, disjunctive and conjunctive power')] : [])]);
   }
 
   function paintOneArm() {
@@ -974,7 +974,7 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
     if (extras.data) options.data = {label: 'Analyse results', glyph: 'table'};
     if (!options[state.add]) state.add = 'none';
     swap(observedAlso, Object.keys(options).join() + d, () => [heading('Also'), segments('add-observed', options, pick('add'), 'add'),
-      ...(extras.plan ? [] : [note('This test has no sample-size calculation yet; the proved tests have exact ones.')])]);
+      ...(extras.plan ? [] : [note('Sample-size calculation unavailable for this test')])]);
     const kind = observedPlanKind(state);
     observedPlan.hidden = state.add !== 'plan';
     const effect = needsDesignEffect(state);
@@ -1082,14 +1082,20 @@ export function openWizard({onCreate, onEmpty, check, start = {}}) {
   }
 
   function paintVerdict(made) {
-    const words = [EVIDENCE[made.evidence].sentence, ...(made.notes || [])];
+    const words = made.notes || [];
     const key = made.test + made.evidence + words.join();
     verdict.dataset.evidence = made.evidence;
     grade.dataset.evidence = made.evidence;
     if (verdict.dataset.key === key) return;
     verdict.dataset.key = key;
     const text = el('div', 'wizard-verdict-words');
-    text.append(el('strong', '', TEST_WORDS[made.test] || made.test), el('p', '', words.join(' ')));
+    text.append(el('strong', '', TEST_WORDS[made.test] || made.test), el('p', '', EVIDENCE[made.evidence].label));
+    if (words.length) {
+      const notes = el('details');
+      notes.append(el('summary', '', 'Details'));
+      words.forEach(word => notes.append(el('p', '', word)));
+      text.append(notes);
+    }
     verdict.replaceChildren(seal(made.evidence), text);
     grade.replaceChildren(seal(made.evidence), el('span', '', EVIDENCE[made.evidence].label));
   }

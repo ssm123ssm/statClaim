@@ -248,6 +248,29 @@ class Document:
             "diagnostics": self.diagnostics(),
         }
 
+    def goals(self, position: dict | None = None) -> dict:
+        from statclaim.goal_inspection import inspect_goals
+
+        # Cursor movement reuses the compilation and inspection for this version.
+        if not hasattr(self, "_goals"):
+            self._goals = inspect_goals(self.source, self.compilation)
+        focus = None
+        if position is not None:
+            offset = self.mapping.offset(position)
+            # The enclosing declaration stays the focus when moving across its inputs.
+            for declaration in self._goals["declarations"]:
+                start, end = self.mapping.bounds(Span(**declaration["source"]))
+                if start <= offset <= end:
+                    focus = declaration["name"]
+                    break
+            if focus is None:
+                for goal in self._goals["requests"]:
+                    start, end = self.mapping.bounds(Span(**goal["source"]))
+                    if start <= offset <= end:
+                        focus = goal["id"]
+                        break
+        return {**self._goals, "uri": self.uri, "version": self.version, "focus": focus}
+
     def explain(self, position: dict | None = None) -> dict:
         """Checked derivations, for the declaration at the position or the whole file.
 

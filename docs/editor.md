@@ -5,6 +5,14 @@ completion, typed object completion, statistical hover explanations,
 go-to-definition for local declarations, and a Claims view. Both the original command spelling and
 first-class calls such as `let checked = verify(claim)` are supported.
 
+Run **StatClaim: Show Goals** for a live panel beside the source. Every file has
+an implicit whole-design validity goal; `verify`, `calculate` and `simulate`
+requests appear separately. The panel follows the cursor, supports pinning,
+links requirements to source and separates static inspection from matching run
+results. Local compatibility uses the selected declaration's earlier inputs;
+the compact whole-design summary and collapsed request overview cover the file.
+See [live goals](goals.md) for scope, statuses and testing instructions.
+
 ## Start an extension development host
 
 From the StatClaim repository root, with Python 3.12/uv, Node 22 or later, and
@@ -90,6 +98,7 @@ locations; the Claims view shows matching evidence. The status bar identifies th
 source SHA-256 in its tooltip. A successful `verified` status concerns the report's
 listed claims under its assumptions. Inspect the per-request results for scope;
 an unresolved request can coexist with a successful certificate for another.
+A file containing only declarations runs its whole-design contract check too.
 
 Typing, saving, completion, hover, and definition lookup never execute numerical
 calculations, Lean, or certificate issuance. The LSP uses only the backend-free
@@ -126,6 +135,7 @@ file watcher automatically establishes new evidence.
 
 ```sh
 uv run --locked pytest tests/test_lsp.py
+uv run --locked pytest tests/test_goals.py
 npm --prefix extensions/vscode run check
 npm --prefix extensions/vscode run test:unit
 npm --prefix extensions/vscode test

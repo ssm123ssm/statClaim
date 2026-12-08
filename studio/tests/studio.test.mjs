@@ -200,7 +200,7 @@ test('tutorials, live Python diagnostics, undo and workspace isolation', async t
   await ready();
   assert.match(src.value, /null=choose_null/);
   assert.match(el('report').textContent, /Empty input/);
-  assert.match(el('report').textContent, /The null input is empty/);
+  assert.match(el('report').textContent, /Missing null/);
   el('undo').click();
   await ready();
   stack('analysis').querySelector('[data-slot="null"] .pill').click();
@@ -541,7 +541,7 @@ test('runs checks, suggests contract fixes, and offers commands, keys and code c
   assert.equal(stack('verification').querySelector('.result-tray').dataset.stale, 'true', 'an edit makes results outdated');
   assert.equal(stack('verification').querySelector('.cert-stamp').dataset.stale, 'true', 'the medal fades after an edit');
   assert.equal(stack('verification').querySelector('.cert-stamp').classList.contains('landing'), false);
-  assert.match(el('results').textContent, /changed after this run/);
+  assert.match(el('results').textContent, /Stale results · Source changed/);
   el('undo').click();
   await ready();
   assert.equal(stack('verification').querySelector('.result-tray').dataset.stale, undefined);
@@ -888,7 +888,7 @@ test('errors lead one at a time, edits keep focus, and studies save to their fil
   src.dispatchEvent(event('input'));
   await ready();
   assert.equal(document.querySelectorAll('#gutter .diff-changed').length, 1);
-  assert.match(el('changeNote').textContent, /1 line changed from the saved file/);
+  assert.match(el('changeNote').textContent, /1 changed line/);
   el('historyButton').click();
   const items = [...document.querySelectorAll('.history-pop .history-item')];
   assert.equal(items[0].querySelector('.history-label').textContent, 'Line 4: 5 → 8');
@@ -950,7 +950,7 @@ test('the new-study wizard builds studies that compile, and practice turns a les
   pick('better', 'lower');
   pick('question', 'margin');
   assert.match(wizard.querySelector('.wizard-preview').textContent, /mean_difference_at_least\(model=study, value=1\/10\)/);
-  assert.match(wizard.querySelector('.wizard-verdict').textContent, /cited from the literature/);
+  assert.match(wizard.querySelector('.wizard-verdict').textContent, /Cited/);
   // The blocks the study will have stack up beside the questions, in the canvas colours.
   assert.deepEqual([...wizard.querySelectorAll('.wiz-block')].map(b => b.dataset.name + ':' + b.dataset.family),
     ['study:study', 'design:design', 'null:null', 'analysis:analysis', 'checked:run']);
@@ -1004,10 +1004,10 @@ test('the new-study wizard builds studies that compile, and practice turns a les
   // Why: a stack menu explains its contract with the checked derivation.
   const analysis = host.querySelector('.stack[data-name="analysis"]');
   analysis.querySelector('.hat-btn').click();
-  [...host.querySelectorAll('.pop .menu-item')].find(item => item.textContent.startsWith('Why does it fit?')).click();
+  [...host.querySelectorAll('.pop .menu-item')].find(item => item.textContent.startsWith('Contract')).click();
   await until(() => host.querySelector('.pop .why'), 'no explanation arrived');
   assert.match(host.querySelector('.pop .why').textContent, /The null and the design describe the same study model/);
-  assert.match(host.querySelector('.pop .why-check').textContent, /independent checker/);
+  assert.match(host.querySelector('.pop .why-check').textContent, /Derivation checked/);
 });
 
 test('selecting a value or arming a block hints the palette blocks that take it', async t => {
@@ -1037,7 +1037,7 @@ test('selecting a value or arming a block hints the palette blocks that take it'
   click(stack('study').querySelector('.hat'));
   assert.ok(stack('study').classList.contains('selected'));
   await until(() => !strip.hidden && fit('t_test'), 'no hints for a selected study');
-  assert.match(strip.textContent, /blocks take study/);
+  assert.match(strip.textContent, /study · \d+ compatible blocks/);
   assert.equal(fit('fixed'), 'direct');
   assert.ok(block('fixed').querySelector('.pal-hole[data-param="model"]').classList.contains('hole-fit'), 'the input that takes it is marked');
   assert.equal(fit('equal_means'), 'direct');
@@ -1287,7 +1287,7 @@ test('a run shows what its one Lean build of the whole study checked', async t =
   assert.ok(![...el('results').querySelectorAll('button')].some(b => /Lean/.test(b.textContent)));
   el('runChecks').click();
   await until(() => section()?.dataset.state === 'checked', 'the run never showed its Lean build');
-  assert.match(section().textContent, /One Lean build checked the whole study: 2 contract facts hold, and 1 claim follows/);
+  assert.match(section().textContent, /2 contract facts checked · 1 claim checked/);
   assert.equal(section().querySelector('.results-lean-python'), null, 'a grade both agree on is said once, on its entry');
   assert.match(section().textContent, /1 part not in Lean yet/);
   assert.ok(section().querySelector('.entry-cert'), 'the certificate path can be copied');
@@ -1295,7 +1295,7 @@ test('a run shows what its one Lean build of the whole study checked', async t =
   canned = run([{...lean.claims[0], python: 'conditional'}]);
   el('runChecks').click();
   await until(() => section()?.querySelector('.results-lean-python'), 'the disagreement was not shown');
-  assert.match(section().querySelector('.results-lean-python').textContent, /verification Lean grades it proved, but StatClaim's contract check grades it conditional/);
+  assert.match(section().querySelector('.results-lean-python').textContent, /verification Grade mismatch: Lean proved · StatClaim conditional/);
   // A study that only calculates is built in Lean too, and its values are not proved there.
   const calculated = {...run([]).requests[0], operation: 'calculate', claim: 'meets', status: 'calculated', evidence: null,
     weakest_link: null, certificate: null, decision: 'target_met',
@@ -1303,12 +1303,12 @@ test('a run shows what its one Lean build of the whole study checked', async t =
   canned = {...run([]), status: 'calculated', certificate_issued: false, requests: [calculated]};
   el('runChecks').click();
   await until(() => /not proved in Lean/.test(section()?.textContent || ''), 'the calculations were not said to be unproved');
-  assert.match(section().textContent, /One Lean build checked the whole study: 2 contract facts hold\. Calculated and simulated values are not proved in Lean\./);
+  assert.match(section().textContent, /2 contract facts checked · Numerical results not proved in Lean/);
   // A build Lean rejects says so, with what Lean said.
   canned = {...run([]), lean: {status: 'failed', stage: 'proof', error: 'analysis_contract: decide failed'}};
   el('runChecks').click();
   await until(() => section()?.dataset.state === 'failed', 'the failed build was not shown');
-  assert.match(section().textContent, /Lean did not check this study, though StatClaim's contract check accepts it\. This disagreement is a defect/);
+  assert.match(section().textContent, /Lean rejected the contract check/);
   assert.equal(section().querySelector('.results-lean-error').textContent, 'analysis_contract: decide failed');
   assert.equal(section().querySelector('.entry-cert'), null, 'no certificate is offered');
   // Lean that is not set up says what to do instead, and is no defect.
@@ -1506,7 +1506,7 @@ test('after a number is dragged, the calculations follow and proofs wait for the
   assert.equal(stack('recommended_n').querySelector('.value-text').textContent, '36');
   assert.equal(stack('recommended_n').querySelector('.value-bubble').dataset.stale, undefined);
   assert.equal(stack('critical_value').querySelector('.value-bubble').dataset.stale, 'true');
-  assert.match(el('results').textContent, /Calculations follow your last edit/);
+  assert.match(el('results').textContent, /Calculations updated · Other checks are stale/);
   // A typed edit does not recalculate; it marks everything outdated as before.
   const typed = stack('study').querySelector('input[aria-label="n"]');
   typed.value = '40';
@@ -1838,7 +1838,7 @@ test('the wizard declares observational studies, and they read in words', async 
   pick('design', 'cohort');
   assert.deepEqual([...wizard.querySelectorAll('.wizard-crumb')].map(c => c.textContent.replace(/\d/g, '')), ['Design', 'Topic', 'Sampling', 'Test', 'Power', 'Name']);
   assert.match(preview(), /cohort\(exposed=100, unexposed=200, exposure="smoking", outcome="asthma"\)/);
-  assert.match(wizard.querySelector('.wizard-verdict').textContent, /proved in Lean.*association, not an effect/);
+  assert.match(wizard.querySelector('.wizard-verdict').textContent, /Proved in Lean.*association, not an effect/);
   const population = wizard.querySelector('[data-part="population"]');
   pick('population', 'population');
   assert.match(preview(), /cohort\(n=400,/);
@@ -1971,7 +1971,7 @@ test('every design the language supports can be built from the wizard, and found
   blocks.value = '4';
   blocks.dispatchEvent(event('input'));
   await until(() => !next.disabled, 'a study that compiles can be created');
-  assert.match(wizard.querySelector('.wizard-verdict').textContent, /proved in Lean/);
+  assert.match(wizard.querySelector('.wizard-verdict').textContent, /Proved in Lean/);
   wizard.querySelector('form').dispatchEvent(event('submit'));
   await until(() => el('filename').textContent === 'my-study.stat', 'the wizard did not create a study');
   await ready();
@@ -2033,16 +2033,17 @@ test('a studio without Lean says what needs it and where proofs can be built', a
   assert.ok(idle.querySelector('.lean-link'), 'the idle tray offers the way to a proof');
   assert.match(el('runChecks').title, /Proofs need Lean/);
 
-  // A run calculates what it can; the proof says it needs Lean, and the first time a dialog explains.
+  // A run reports missing Lean; setup instructions open only on request.
   el('runChecks').click();
   await until(() => host.querySelector('.result-tray[data-state="done"]'), 'run results never appeared');
   const done = stack('verification').querySelector('.result-tray');
   assert.match(done.textContent, /Needs Lean/);
-  assert.match(el('results').querySelector('.results-status').textContent, /1 check needs Lean to build its proof; everything else ran/);
+  assert.match(el('results').querySelector('.results-status').textContent, /1 check needs Lean/);
   assert.equal(el('results').querySelector('.result-message'), null, 'the reason is said once, in the headline');
-  await until(() => dialog(), 'the first unproved run did not explain');
+  assert.equal(dialog(), null, 'execution does not open setup instructions');
+  el('leanChip').click();
   assert.match(dialog().textContent, /Formal proofs need Lean/);
-  assert.match(dialog().textContent, /1 check in this study needs a proof/);
+  assert.match(dialog().textContent, /Use a local studio or Codespaces for Lean verification/);
   const codespaces = [...dialog().querySelectorAll('a')].find(a => /Codespaces/.test(a.textContent));
   assert.ok(codespaces && codespaces.href.startsWith('https://codespaces.new/'), 'a link to the full studio');
   assert.equal(codespaces.target, '_blank');
@@ -2054,7 +2055,7 @@ test('a studio without Lean says what needs it and where proofs can be built', a
   el('runChecks').click();
   await until(() => !el('runChecks').classList.contains('running') && host.querySelector('.result-tray[data-state="done"]'), 'second run never finished');
   await new Promise(resolve => setTimeout(resolve, 50));
-  assert.equal(dialog(), null, 'shown once per visit');
+  assert.equal(dialog(), null, 'runs do not open instructions');
   stack('verification').querySelector('.lean-link').click();
   assert.ok(dialog(), 'the tray opens it');
   dialog().querySelector('.lean-head .icon-btn').click();
