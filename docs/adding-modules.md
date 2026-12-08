@@ -18,7 +18,8 @@ and the build checks that the new entry is told apart from the others.
 
 1. Define the model, hypothesis, design and assumptions precisely. Explain which
    combinations must fail and why.
-2. Add a typed object in `language/ir.py`, its builder in the module of its area
+2. For anything but a test Lean proves (step 4), add a typed object in
+   `language/ir.py`, its builder in the module of its area
    (`designs`, `analyses`, `points`, `checks`, `searches`), and its constructor in
    `language/registry.py`. Add an analysis contract in `language_contracts.py`;
    never silently replace the user's null.
@@ -33,13 +34,20 @@ and the build checks that the new entry is told apart from the others.
    test of equal proportions on two binomial arms that rejects by a decidable rule gets
    its check and refutation from an `EqualProportionsRule` instance, and a test of one
    binomial rate from a `FixedRateRule`. `StatClaim/Methods/BinomialTwoSided.lean` is a
-   short example: an instance and one theorem. Add the method to
-   `lean_translation/methods.py` and run `uv run python scripts/update_lean_methods.py`,
-   which writes `StatClaim/Methods/Registry.lean`. The semantics reads every method
-   through the registry (`Test.method`), so the syntax, encoding, injectivity and
-   soundness proofs stay as they are. Write its data from the canonical program in
-   `lean_translation/data.py` with `lean_test`, and its numerical hints in
-   `lean_translation/material.py`. Add a reference statement to
+   short example: an instance and one theorem.
+   In Python the method is also one file, under `src/statclaim/proved/`, with its name
+   in `NAMES` there; `proved/__init__.py` lists what the file defines, and
+   `binomial_two_sided.py` is a short example. Its entry, `METHOD`, is data: how Lean
+   knows it, its contracts, the family of premises it shares and its own premises as
+   conditions on the canonical record, and its catalogue lines. The independent checker
+   reads only this. The rest of the file is its typed class, its `FIELDS` (which give its
+   canonical record, printed form and public fields), its builder and `CONSTRUCTORS`,
+   its reports, its studio reading, its Lean data and hint, and, where Lean can refute
+   its claims, its counterexample search. Shared code finds it with `proved.of` and
+   calls it through `proved.hook`. Run `uv run python scripts/update_lean_methods.py`,
+   which writes `StatClaim/Methods/Registry.lean` from the entries. The semantics reads
+   every method through the registry (`Test.method`), so the syntax, encoding,
+   injectivity and soundness proofs stay as they are. Add a reference statement to
    `tests/lean/SemanticsReference.lean`. Then run
    `uv run python scripts/check_lean_layers.py --write` and
    `uv run python scripts/check_trusted_lean.py`.
@@ -50,13 +58,15 @@ and the build checks that the new entry is told apart from the others.
    Give each new assumption sentence an id and kind in `methods/identify.py`.
    Add any new diagnostic code, status or limit to `reference.py`; a test fails
    if a code is raised but not documented.
-5. Classify new modules and field-bearing types in `catalogue.py`. Run
+5. Classify new modules and field-bearing types in `catalogue.py` (a proved method
+   classifies its own in its entry). Run
    `uv run python scripts/update_catalogue.py` to refresh the reference. Give each
    new constructor its Lean status where the registry defines it, `lean=...` in the
    words of `language/coverage.py`: its role and the Lean files that give it
-   meaning, or why it has none. A test fails otherwise. A new kind of test or
+   meaning, or why it has none. A test fails otherwise. A new kind of cited test or
    combination is also listed in `DECLARATIONS` in `lean_translation/data.py`, so
-   Lean checks its contracts; every other value is read where it is used.
+   Lean checks its contracts; proved methods are listed from their entries, and every
+   other value is read where it is used.
 6. Add tests: valid and mismatched nulls/models, invalid inputs, missing adapters,
    exact calculations, real Lean checks, certificate replay/tampering and LSP
    diagnostics. Add UI tests when result/evidence behavior changes.

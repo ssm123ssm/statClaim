@@ -1,6 +1,6 @@
 # One file per method in Python
 
-Status: in progress (steps 1 to 3 done).
+Status: done.
 
 ## Aim
 
@@ -38,5 +38,16 @@ and no shared file names a method.
    the method files, and shared modules call them.
 3. Language: constructors, canonical form, printing and fields come from each method's
    file, with its typed object and builder.
-4. Demonstrate: rebuild the two-sided exact binomial test as one file, count the files,
-   and add a test that no shared module names a method.
+4. Demonstrate: count the files and add a test that shared dispatch names no method.
+
+## Result
+
+The two-sided exact binomial test is now one Python file, `proved/binomial_two_sided.py`,
+and its name in `NAMES`, beside its Lean file and generated registry entry.
+`tests/test_proved_methods.py` checks that the functions which handle a test by its
+method name none: the canonical form, printer, registry, inspection, runner,
+requirements, derivations and their check, the Lean writer, counterexamples and the
+studio's reading. Seven typed classes stay in `language/ir.py`, because results,
+planning and combinations also build on them: Fisher's, the three observational tests',
+randomisation's, the one-sided exact binomial test's and the two-stage test's. Their
+files import them.

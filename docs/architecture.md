@@ -24,6 +24,12 @@ from `src/statclaim/language/registry.py`, not arbitrary Python or `.stat` files
   constructor with its Lean status (`registry.py`) and elaboration (`elaborate.py`).
   Each imports only the ones before it in that list; the package re-exports its
   public names.
+- `proved/`: each test Lean proves, one file each. Its entry is data: how Lean knows
+  it, its contracts and premises, and its catalogue lines. The rest is its typed class,
+  fields, builder and constructors, reports, studio reading and Lean data. The registry
+  places its constructors; the canonical form, printer and field schema read its
+  fields; inspection, the runner, derivations, the Lean writer and the studio call its
+  code through `proved.hook`. The checker reads only the entries.
 - `language_contracts.py`, `language_compiler.py`: compatibility and requirements.
 - `language_printer.py`: the canonical program printed back as source. It imports
   nothing from the compiler; compiling what it prints must give the same program.
@@ -54,7 +60,7 @@ from `src/statclaim/language/registry.py`, not arbitrary Python or `.stat` files
   `StatClaim/Spec/` holds the program's data, its printed form and the interface a
   method fills (`Method.lean`). Each test Lean proves is a method with its own file in
   `StatClaim/Methods/`; `Registry.lean`, written by `scripts/update_lean_methods.py`
-  from `lean_translation/methods.py`, lists them, and the semantics has one
+  from the entries in `src/statclaim/proved/`, lists them, and the semantics has one
   constructor for all of them, `Test.method`. Property classes give a method its
   check from what it proves about its rejection rule (`EqualProportions.lean`,
   `FixedRate.lean`).

@@ -95,56 +95,63 @@ def _combination_requirements(program, request, name, family, seen: set[int]) ->
     return diagnostics
 
 
+def _planning_requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ...]:
+    """What a planning claim needs: a fixed design, and a level within its target."""
+    subject, name = request.claim.subject, request.claim.name
+    diagnostics = []
+    analysis = (
+        subject.analysis if isinstance(subject, FeasibilityIR) else subject.candidates.analysis
+    )
+    plannable = (
+        AnalysisIR,
+        CitedAnalysisIR,
+        AssociationAnalysisIR,
+        MatchedAnalysisIR,
+        RateAnalysisIR,
+    )
+    if not isinstance(analysis, plannable):
+        return ()
+    if analysis.plan.stopping != "fixed":
+        diagnostics.append(
+            Diagnostic(
+                "sampling_scope",
+                f"{name}: planning for this analysis uses the fixed-sample law. "
+                "Data-dependent stopping needs a complete policy with its own "
+                "operating characteristics. This is not evidence of inflated error.",
+                _origin(program, analysis.plan, request.span),
+                "obligation",
+            )
+        )
+    if (
+        not isinstance(analysis, CitedAnalysisIR)
+        and request.operation == "verify"
+        and analysis.alpha > subject.target.maximum_typeI
+    ):
+        diagnostics.append(
+            Diagnostic(
+                "typeI_target_not_established",
+                f"{name}: alpha {analysis.alpha} exceeds the requested Type I bound "
+                f"{subject.target.maximum_typeI}. "
+                + (
+                    "The Fisher theorem"
+                    if isinstance(analysis, (AnalysisIR, AssociationAnalysisIR))
+                    else "The test's theorem"
+                )
+                + " bounds error by alpha "
+                "only; this is not evidence that the actual error exceeds the request.",
+                _origin(program, subject.target, request.span, "maximum_typeI"),
+                "obligation",
+            )
+        )
+    return tuple(diagnostics)
+
+
 def requirements(program: ProgramIR, request: RequestIR) -> tuple[Diagnostic, ...]:
     """Inspect supported contracts without numerical evaluation or Lean."""
     subject, name = request.claim.subject, request.claim.name
     diagnostics = []
     if request.claim.kind in ("meets", "sample_size"):
-        analysis = (
-            subject.analysis if isinstance(subject, FeasibilityIR) else subject.candidates.analysis
-        )
-        plannable = (
-            AnalysisIR,
-            CitedAnalysisIR,
-            AssociationAnalysisIR,
-            MatchedAnalysisIR,
-            RateAnalysisIR,
-        )
-        if not isinstance(analysis, plannable):
-            return ()
-        if analysis.plan.stopping != "fixed":
-            diagnostics.append(
-                Diagnostic(
-                    "sampling_scope",
-                    f"{name}: planning for this analysis uses the fixed-sample law. "
-                    "Data-dependent stopping needs a complete policy with its own "
-                    "operating characteristics. This is not evidence of inflated error.",
-                    _origin(program, analysis.plan, request.span),
-                    "obligation",
-                )
-            )
-        if (
-            not isinstance(analysis, CitedAnalysisIR)
-            and request.operation == "verify"
-            and analysis.alpha > subject.target.maximum_typeI
-        ):
-            diagnostics.append(
-                Diagnostic(
-                    "typeI_target_not_established",
-                    f"{name}: alpha {analysis.alpha} exceeds the requested Type I bound "
-                    f"{subject.target.maximum_typeI}. "
-                    + (
-                        "The Fisher theorem"
-                        if isinstance(analysis, (AnalysisIR, AssociationAnalysisIR))
-                        else "The test's theorem"
-                    )
-                    + " bounds error by alpha "
-                    "only; this is not evidence that the actual error exceeds the request.",
-                    _origin(program, subject.target, request.span, "maximum_typeI"),
-                    "obligation",
-                )
-            )
-        return tuple(diagnostics)
+        return _planning_requirements(program, request)
     if isinstance(
         subject,
         (
