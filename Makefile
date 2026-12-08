@@ -43,12 +43,13 @@ site-check:
 
 # The Lean library's documentation, which the site serves at /docs/: the API reference
 # (doc-gen4, in the nested project docbuild/) and the blueprint (leanblueprint, which needs
-# graphviz). Gathered into dist/docs.
+# graphviz). Gathered into dist/docs, where build_docs.py turns doc-gen4's file:// source
+# links into GitHub links.
 LEANBLUEPRINT = leanblueprint==0.0.20
 .PHONY: docs
 docs:
 	uv run --locked python scripts/build_docs.py --check-pins
-	cd docbuild && MATHLIB_NO_CACHE_ON_UPDATE=1 lake build StatClaim:docs
+	cd docbuild && DOCGEN_SRC=file MATHLIB_NO_CACHE_ON_UPDATE=1 lake build StatClaim:docs
 	uvx --from $(LEANBLUEPRINT) leanblueprint web
 	uv run --locked python scripts/build_docs.py
 

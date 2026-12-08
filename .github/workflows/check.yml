@@ -155,16 +155,21 @@ jobs:
           key: docs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'docbuild/lake-manifest.json') }}-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: docs-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lake-manifest.json', 'docbuild/lake-manifest.json') }}-
       - run: make setup
-      # doc-gen4 runs one process per module, each holding a Mathlib environment, and they
-      # outgrew the runner's memory; swap absorbs the peaks. Memory is logged each minute.
+      # doc-gen4 runs one process per module, each holding a Mathlib environment; swap
+      # absorbs the peaks. Memory and Lake's threads are logged each minute.
       - name: Add swap
         run: |
           file=/mnt/docs.swap
           sudo fallocate -l 10G "$file" 2>/dev/null || { file=/docs.swap; sudo fallocate -l 10G "$file"; }
           sudo chmod 600 "$file" && sudo mkswap "$file" && sudo swapon "$file"
           free -h && df -h /
+          sysctl vm.overcommit_memory vm.max_map_count kernel.threads-max && ulimit -u
       - run: |
-          (while sleep 60; do free -m | awk '/Mem:/ {m = $3} /Swap:/ {print "memory " m " MB, swap " $3 " MB"}'; done) &
+          (while sleep 60; do
+            echo "memory $(free -m | awk '/Mem:/ {print $3}') MB," \
+              "swap $(free -m | awk '/Swap:/ {print $3}') MB," \
+              "lake threads $(ps -C lake -o nlwp= | sort -n | tail -1)"
+          done) &
           make docs
       - if: always() && steps.docs-cache.outputs.cache-matched-key != steps.docs-cache.outputs.cache-primary-key
         uses: actions/cache/save@v4

@@ -11,6 +11,11 @@ docbuild/ shares the library's .lake/packages, so its manifest must pin every pa
 library's manifest pins to the same revision; otherwise building the documentation would
 check the library's own dependencies out at other revisions. --check-pins checks this.
 
+doc-gen4 runs with DOCGEN_SRC=file, so each declaration's source link is a file:// path:
+asking git for them, as doc-gen4 otherwise does, failed on CI's Linux runners. This turns
+each package's paths into GitHub links at the revision docbuild's manifest pins, and the
+library's own at its current commit, and fails if any file:// link is left.
+
 GitHub Pages refuses a site over 1 GB, and the API reference documents Mathlib too (about
 700 MB in all), so this stops at LIMIT: the documentation then fails alone and the studio
 is still published.
@@ -19,6 +24,7 @@ is still published.
 import argparse
 import json
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -74,6 +80,46 @@ def check_pins() -> int:
     return 0
 
 
+def github(url: str) -> str:
+    """The https form of a GitHub remote, without .git."""
+    if url.startswith("git@github.com:"):
+        url = "https://github.com/" + url.removeprefix("git@github.com:")
+    return url.removesuffix(".git").rstrip("/")
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+
+
+def source_bases() -> list[tuple[str, str]]:
+    """Each package's file:// prefix and the GitHub base its links become, longest first,
+    since the library's own directory contains the others."""
+    manifest = json.loads((ROOT / "docbuild/lake-manifest.json").read_text())
+    packages = (ROOT / "docbuild" / manifest["packagesDir"]).resolve()
+    bases = []
+    for package in manifest["packages"]:
+        if package.get("type") == "git":
+            directory = packages / package["name"].strip("«»")
+            base = f"{github(package['url'])}/blob/{package['rev']}/"
+            bases.append((f"file://{directory}/", base))
+    origin = github(git("remote", "get-url", "origin"))
+    bases.append((f"file://{ROOT}/", f"{origin}/blob/{git('rev-parse', 'HEAD')}/"))
+    return sorted(bases, key=lambda base: -len(base[0]))
+
+
+def link_sources(api: Path) -> None:
+    bases = source_bases()
+    for page in api.rglob("*.html"):
+        text = page.read_text(encoding="utf-8")
+        if 'href="file://' not in text:
+            continue
+        for prefix, base in bases:
+            text = text.replace(f'href="{prefix}', f'href="{base}')
+        if 'href="file://' in text:
+            raise SystemExit(f"{page} keeps a file:// link no package accounts for.")
+        page.write_text(text, encoding="utf-8")
+
+
 def build(out: Path) -> None:
     for part, source in (("API reference", API), ("blueprint", BLUEPRINT)):
         if not (source / "index.html").is_file():
@@ -81,6 +127,7 @@ def build(out: Path) -> None:
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     shutil.copytree(API, out / "api")
+    link_sources(out / "api")
     shutil.copytree(BLUEPRINT, out / "blueprint")
     (out / "index.html").write_text(INDEX, encoding="utf-8")
     size = sum(file.stat().st_size for file in out.rglob("*") if file.is_file())
