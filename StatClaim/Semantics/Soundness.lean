@@ -119,8 +119,7 @@ end
 
 mutual
 def Test.Hints : Test → Type
-  | .exact _ kind .. => kind.moduleSpec.typeI.Hint
-  | .exactStudy _ kind .. => kind.moduleSpec.typeI.Hint
+  | .method _ id d => id.method.typeI.Hint d
   | .bonferroni _ members .. | .looks _ members .. | .sequence _ members .. => Test.MemberHints members
   | _ => PUnit
 termination_by structural t => t
@@ -133,18 +132,9 @@ end
 
 mutual
 def Test.emptyHints : (t : Test) → t.Hints
-  | .exact _ .fisherOneSided .. => []
-  | .exact _ (.margin ..) .. => ⟨0, 0, 0, []⟩
-  | .exact _ (.proportionZ ..) .. => ⟨[], []⟩
-  | .exact _ (.farringtonManning ..) .. => ⟨⟨[], []⟩, 0, 0, []⟩
-  | .exact _ (.pearson ..) .. | .exact _ (.likelihoodRatio _) ..
-  | .exact _ (.unbalancedWald _) .. => []
-  | .exactStudy _ (.matchedAsymptotic _) .. => []
-  | .exactStudy _ .fisherGroups .. | .exactStudy _ .fisherMixture ..
-  | .exactStudy _ .matched .. | .exactStudy _ .incidence .. => PUnit.unit
+  | .method _ id d => id.method.typeI.empty d
   | .bonferroni _ members .. | .looks _ members .. | .sequence _ members .. => Test.emptyMemberHints members
-  | .fisher .. | .randomised .. | .member .. | .assumed .. | .associated .. | .procedure ..
-  | .oneSample .. | .oneSampleScore .. | .oneSampleWald .. | .twoStage .. => PUnit.unit
+  | .member .. | .assumed .. | .associated .. | .procedure .. => PUnit.unit
 termination_by structural t => t
 
 def Test.emptyMemberHints : (ts : List Test) → Test.MemberHints ts
@@ -155,14 +145,7 @@ end
 
 mutual
 def Test.checkHints : (t : Test) → t.Hints → Bool
-  | .exact _ kind design _ alpha, hints =>
-    kind.moduleSpec.typeI.check (kind.input design.model.sizes alpha) hints
-  | .exactStudy _ kind design _ alpha, hints =>
-    kind.moduleSpec.typeI.check (kind.input design.model alpha) hints
-  | .oneSampleScore _ n reference alpha cutoff, hints =>
-    OneSampleScoreExact.typeI.check ⟨n, reference, alpha, cutoff, false⟩ hints
-  | .oneSampleWald _ n reference alpha cutoff, hints =>
-    OneSampleScoreExact.typeI.check ⟨n, reference, alpha, cutoff, true⟩ hints
+  | .method _ id d, hints => id.method.typeI.check d hints
   | .bonferroni _ members .., hints | .looks _ members .., hints | .sequence _ members .., hints =>
     Test.checkMemberHints members hints
   | _, _ => true
@@ -176,26 +159,24 @@ end
 
 def Request.Hints : Request → Type
   | .typeI t | .familywise t => t.Hints
-  | .result .. => OneSided.result.Hint
+  | .result _ t observed reported => (t.observed observed reported).Hint
   | .checkedResult _ t d => (t.checkedResult d).Hint
   | .interval _ d => d.checked.Hint
   | .planned _ q target selected => (q.checked target selected).Hint
 
 def Request.emptyHints : (q : Request) → q.Hints
   | .typeI t | .familywise t => t.emptyHints
-  | .result .. => []
+  | .result _ t observed reported => (t.observed observed reported).empty
   | .checkedResult _ t d => (t.checkedResult d).empty
   | .interval _ d => d.checked.empty
   | .planned _ q target selected => (q.checked target selected).empty
 
 def Request.checkHints : (q : Request) → q.Hints → Bool
   | .typeI t, h | .familywise t, h => t.checkHints h
-  | .result _ (.exact _ .fisherOneSided design _ alpha) observed reported, h =>
-    OneSided.result.check ((design.model.sizes, alpha), observed, reported) h
+  | .result _ t observed reported, h => (t.observed observed reported).check () h
   | .checkedResult _ t d, h => (t.checkedResult d).check () h
   | .interval _ d, h => d.checked.check () h
   | .planned _ q target selected, h => (q.checked target selected).check () h
-  | _, _ => false
 
 /-! ## Every test, seen as a member -/
 
@@ -204,49 +185,25 @@ probability at most its level plus its slack. -/
 def Bound (σ : JointStudy Θ Ω) (o : Outside Θ Ω) (level : ℚ) : Prop :=
   0 ≤ o.slack ∧ ∀ θ, o.null θ → (σ.law θ).real o.reject ≤ level + o.slack
 
-theorem fisher_bound (sizes : FixedSampleDesign) (alpha : SignificanceLevel)
-    (σ : JointStudy Θ Ω)
-    (view : MemberView Θ Ω (binomialView sizes).Parameter (binomialView sizes).Outcome)
-    (marginal : view.Marginal σ (binomialView sizes).base.law) :
-    ∀ θ, (fisherAnalysis sizes alpha).hypothesis (view.parameter θ) →
-      (σ.law θ).real (view.outcome ⁻¹' (fisherAnalysis sizes alpha).procedure.rejectionEvent) ≤
-        alpha.value := by
-  have claim := Modules.Fisher.typeI_statement sizes
-    (Core.StudyDesign.fixed (Modules.TwoArmBinomial.model sizes)) (Core.Compatibility.fixed _) alpha
-  exact MemberView.bound view marginal (fisherAnalysis sizes alpha).procedure.rejection_measurable
-    (model_bound (Core.Compatibility.fixed _) claim)
+/-- A method's test, as a member, rejects under its null with probability at most its level
+when its Type I claim holds. -/
+theorem Member.outsideOf_bound {M : Method} (σ : JointStudy Θ Ω) :
+    ∀ (member : Option (Member M)) (d : M.Data) (ws : Views Θ Ω (Member.leavesOf member d)),
+      M.typeI.Statement d → AllMarginals σ _ ws →
+        Bound σ (Member.outsideOf member d ws) (M.level d).value
+  | some m, d, ws, holds, marginals => ⟨le_refl 0, fun θ null => by
+      change (σ.law θ).real (ws.1.outcome ⁻¹' m.reject d) ≤ ((M.level d).value : ℝ) + 0
+      rw [add_zero]
+      exact MemberView.bound ws.1 marginals.1 (m.measurable d) (m.bound d holds) θ null⟩
+  | none, _, _, _, _ => ⟨le_refl 0, fun _ holds => holds.elim⟩
 
 mutual
 theorem Test.outside_bound (i : Instance) (σ : JointStudy Θ Ω) :
     ∀ (t : Test) (ws : Views Θ Ω (t.leaves i)), t.check = true → t.allocated = true →
       ∀ h : t.Hints, t.checkHints h = true →
       Premise.AllHold i t.premises → AllMarginals σ _ ws → Bound σ (t.outside i σ ws) t.alpha
-  | .fisher _ design _ alpha, ws, _, _, _, _, _, marginals => by
-    refine ⟨le_refl 0, fun θ holds => ?_⟩
-    simpa [Test.outside, Test.alpha, Test.level] using
-      fisher_bound design.model.sizes alpha σ ws.1 marginals.1 θ holds
-  | .exact _ kind design _ alpha, ws, _, _, hints, checked, _, marginals => by
-    let input := kind.input design.model.sizes alpha
-    have level := kind.moduleSpec.typeI.sound input hints checked
-    exact ⟨le_refl 0, fun θ holds => by
-      change (σ.law θ).real (ws.1.outcome ⁻¹' (kind.moduleSpec.procedure input).reject) ≤
-        (alpha.value : ℝ) + 0
-      rw [← kind.input_level design.model.sizes alpha, add_zero]
-      exact MemberView.bound ws.1 marginals.1 (kind.moduleSpec.procedure input).measurable
-        (kind.moduleSpec.bound input level) θ holds⟩
-  | .exactStudy _ kind design _ alpha, ws, _, _, hints, checked, _, marginals => by
-    let input := kind.input design.model alpha
-    have level := kind.moduleSpec.typeI.sound input hints checked
-    exact ⟨le_refl 0, fun θ holds => by
-      change (σ.law θ).real (ws.1.outcome ⁻¹' (kind.moduleSpec.procedure input).reject) ≤
-        (alpha.value : ℝ) + 0
-      rw [← kind.input_level design.model alpha, add_zero]
-      exact MemberView.bound ws.1 marginals.1 (kind.moduleSpec.procedure input).measurable
-        (kind.moduleSpec.bound input level) θ holds⟩
-  | .randomised .., _, _, _, _, _, _, _ => ⟨le_refl 0, fun _ holds => holds.elim⟩
-  | .oneSample .., _, _, _, _, _, _, _ | .oneSampleScore .., _, _, _, _, _, _, _
-  | .oneSampleWald .., _, _, _, _, _, _, _ | .twoStage .., _, _, _, _, _, _, _ =>
-    ⟨le_refl 0, fun _ holds => holds.elim⟩
+  | .method _ id d, ws, _, _, hints, checked, _, marginals =>
+    Member.outsideOf_bound σ id.member d ws (id.method.typeI.sound d hints checked) marginals
   | .member t, ws, _, _, _, _, premises, marginals => by
     have premise := premises.1
     exact ⟨Scope.permits_nonnegative premise.1,
@@ -355,24 +312,14 @@ theorem Request.sound (q : Request) (contracts : q.check = true) (fixed : q.fixe
   cases q with
   | typeI t =>
     cases t with
-    | fisher _ design _ alpha =>
-      exact Modules.Fisher.typeI_statement design.model.sizes _ (Core.Compatibility.fixed _) alpha
-    | exact _ kind design _ alpha =>
-      exact kind.moduleSpec.typeI.sound (kind.input design.model.sizes alpha) hints valid
-    | exactStudy _ kind design _ alpha =>
-      exact kind.moduleSpec.typeI.sound (kind.input design.model alpha) hints valid
-    | randomised _ r => exact Randomised.typeI.sound r hints valid
-    | oneSampleScore _ n reference alpha cutoff =>
-      exact OneSampleScoreExact.typeI.sound ⟨n, reference, alpha, cutoff, false⟩ hints valid
-    | oneSampleWald _ n reference alpha cutoff =>
-      exact OneSampleScoreExact.typeI.sound ⟨n, reference, alpha, cutoff, true⟩ hints valid
+    | method _ id d => exact id.method.typeI.sound d hints valid
     | assumed name guarantee design null alpha =>
       have premise := premises.1
       simp only [Test.typeI]
       split
       · next finite => exact typeI_of_finite_premise _ finite premise
       · exact typeI_of_premise _ premise
-    | associated name method design null alpha adjusted =>
+    | associated name cited design null alpha adjusted =>
       have premise := premises.1
       simp only [Test.typeI]
       split
@@ -413,14 +360,7 @@ theorem Request.sound (q : Request) (contracts : q.check = true) (fixed : q.fixe
       exact sequence_of_members σ _ _ alpha.value _ alpha.nonnegative
         (fun k => (each k).1) (fun k θ holds => by simpa [levels k] using (each k).2 θ holds)
     | _ => simp [Request.check, Test.single, Test.isLooks] at contracts
-  | result _ t observed reported =>
-    cases t with
-    | exact _ kind design _ alpha =>
-      cases kind with
-      | fisherOneSided =>
-        exact OneSided.result.sound ((design.model.sizes, alpha), observed, reported) hints valid
-      | margin | proportionZ | farringtonManning | pearson | likelihoodRatio | unbalancedWald => simp [Request.check, Test.isOneSidedFisher] at contracts
-    | _ => simp [Request.check, Test.isOneSidedFisher] at contracts
+  | result _ t observed reported => exact (t.observed observed reported).sound () hints valid
   | checkedResult _ t d => exact (t.checkedResult d).sound () hints valid
   | interval _ d => exact d.checked.sound () hints valid
   | planned _ q target selected => exact (q.checked target selected).sound () hints valid

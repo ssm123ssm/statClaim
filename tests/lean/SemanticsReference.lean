@@ -10,61 +10,64 @@ variable (model : Model) (study : Study)
 def fixed (m : Model) : Design := ⟨m, .fixed⟩
 
 example :
-    (Request.typeI (.fisher "f" (fixed model) ⟨.equal_proportions, model, none⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "f" .fisher
+      (.twoSided (fixed model) ⟨.equal_proportions, model, none⟩ alpha))).Holds i ↔
     ((Fisher.analysis model.sizes (Core.StudyDesign.fixed (TwoArmBinomial.model model.sizes))
       alpha).typeIClaim (Core.Compatibility.fixed _) (alpha.value : ℝ)).statement := Iff.rfl
 
 example :
-    (Request.typeI (.exact "f" .fisherOneSided (fixed model)
-      ⟨.proportion_difference_at_most, model, some 0⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "f" .fisher (.greater (fixed model)
+      ⟨.proportion_difference_at_most, model, some 0⟩ alpha))).Holds i ↔
     ((FisherOneSided.analysis model.sizes alpha).typeIClaim (alpha.value : ℝ)).statement := Iff.rfl
 
 example (cutoff : ℚ) :
-    (Request.typeI (.exact "w" (.wald cutoff) (fixed model)
-      ⟨.equal_proportions, model, none⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "w" .wald (.balanced (fixed model)
+      ⟨.equal_proportions, model, none⟩ alpha cutoff))).Holds i ↔
     ∀ θ, TwoArmBinomial.equalProportions θ →
       ((TwoArmBinomial.model model.sizes).law θ).real
         {x | balancedWaldReject model.sizes.nControl cutoff.num.toNat cutoff.den
           (x.1 + x.2) x.1} ≤ (alpha.value : ℝ) := Iff.rfl
 
 example (cutoff : ℚ) :
-    (Request.typeI (.exact "w" (.unbalancedWald cutoff) (fixed model)
-      ⟨.equal_proportions, model, none⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "w" .wald (.unbalanced (fixed model)
+      ⟨.equal_proportions, model, none⟩ alpha cutoff))).Holds i ↔
     ∀ θ, TwoArmBinomial.equalProportions θ →
       ((TwoArmBinomial.model model.sizes).law θ).real
         (UnpooledWald.rejection model.sizes cutoff.num.toNat cutoff.den) ≤ (alpha.value : ℝ) :=
   Iff.rfl
 
 example (cutoff : ℚ) :
-    (Request.typeI (.exact "s" (.score cutoff) (fixed model)
-      ⟨.equal_proportions, model, none⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "s" .score (Methods.Score.Data.mk (fixed model)
+      ⟨.equal_proportions, model, none⟩ alpha cutoff))).Holds i ↔
     ∀ θ, TwoArmBinomial.equalProportions θ →
       ((TwoArmBinomial.model model.sizes).law θ).real
         {x | balancedZReject model.sizes.nControl cutoff.num.toNat cutoff.den 0
           (x.1 + x.2) x.1} ≤ (alpha.value : ℝ) := Iff.rfl
 
 example :
-    (Request.typeI (.exactStudy "a" .fisherGroups ⟨study, .fixed⟩ ⟨study⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "a" .fisherExact (.groups ⟨study, .fixed⟩ ⟨study⟩ alpha))).Holds i ↔
     ((Fisher.analysis study.groupSizes
       (Core.StudyDesign.fixed (TwoArmBinomial.model study.groupSizes)) alpha).typeIClaim
         (Core.Compatibility.fixed _) (alpha.value : ℝ)).statement := Iff.rfl
 
 example (corrected : Bool) (cutoff : ℚ) :
-    (Request.typeI (.exact "p" (.pearson corrected cutoff) (fixed model)
-      ⟨.equal_proportions, model, none⟩ alpha)).Holds i ↔
+    (Request.typeI (.method "p" .pearson (Methods.Pearson.Data.mk (fixed model)
+      ⟨.equal_proportions, model, none⟩ alpha corrected cutoff))).Holds i ↔
     ∀ θ, TwoArmBinomial.equalProportions θ →
       ((TwoArmBinomial.model model.sizes).law θ).real
         (Pearson.rejection model.sizes cutoff.num.toNat cutoff.den corrected) ≤
           (alpha.value : ℝ) := Iff.rfl
 
 example (n : ℕ) (reference ceiling : ProbabilityFraction) (cutoff : ℚ) :
-    (Request.typeI (.oneSampleScore "s" n reference ceiling cutoff)).Holds i ↔
+    (Request.typeI (.method "s" .binomialScore
+      (Methods.OneSampleZ.Data.mk n reference ceiling cutoff))).Holds i ↔
     (ProbabilityTheory.binomial n
       (ratPoint reference.num reference.den reference.bounded reference.positive)).real
         (OneSampleScore.rejection n reference.value cutoff) ≤ (ceiling.value : ℝ) := Iff.rfl
 
 example (n : ℕ) (reference ceiling : ProbabilityFraction) (cutoff : ℚ) :
-    (Request.typeI (.oneSampleWald "w" n reference ceiling cutoff)).Holds i ↔
+    (Request.typeI (.method "w" .binomialWald
+      (Methods.OneSampleZ.Data.mk n reference ceiling cutoff))).Holds i ↔
     (ProbabilityTheory.binomial n
       (ratPoint reference.num reference.den reference.bounded reference.positive)).real
         (OneSampleScore.rejection n reference.value cutoff true) ≤ (ceiling.value : ℝ) := Iff.rfl
@@ -74,7 +77,7 @@ def random (m : Model) (a : SignificanceLevel) : Randomised :=
 
 open Randomisation in
 example :
-    (Request.typeI (.randomised "r" (random model alpha))).Holds i ↔
+    (Request.typeI (.method "r" .randomisation (random model alpha))).Holds i ↔
     let k := (random model alpha).sizes.2
     let n := (random model alpha).sizes.1 + k
     ∀ {V S : Type} [LinearOrder S] (statistic : Assignment n → (Fin n → V) → S)
@@ -96,7 +99,7 @@ example :
         ((alpha.value : ℝ) + i.slack "a") := Iff.rfl
 
 example :
-    Premise.AllHold i (Test.member (.randomised "r" (random model alpha))).premises ↔
+    Premise.AllHold i (Test.member (.method "r" .randomisation (random model alpha))).premises ↔
     LevelPremise .finiteSample (i.member "r").law.model.law
       (i.member "r").null (i.member "r").procedure alpha.value (i.slack "r") ∧ True := Iff.rfl
 
@@ -160,8 +163,8 @@ example :
     union i [] alpha := Iff.rfl
 
 example (o : ObservedCounts) (r : ReportedResult) :
-    (Request.result "answer" (.exact "f" .fisherOneSided (fixed model)
-      ⟨.proportion_difference_at_most, model, some 0⟩ alpha) o r).Holds i ↔
+    (Request.result "answer" (.method "f" .fisher (.greater (fixed model)
+      ⟨.proportion_difference_at_most, model, some 0⟩ alpha)) o r).Holds i ↔
     (0 < model.sizes.nControl ∧ 0 < model.sizes.nTreatment ∧
       o.control ≤ model.sizes.nControl ∧ o.treatment ≤ model.sizes.nTreatment) ∧
     FisherOneSided.lowerPValue model.sizes.nControl model.sizes.nTreatment
@@ -174,7 +177,8 @@ example (o : ObservedCounts) (r : ReportedResult) :
 noncomputable def asReal (f : ProbabilityFraction) : ℝ := (f.num : ℝ) / f.den
 
 example (n count critical : ℕ) (reference level : ProbabilityFraction) (r : ReportedResult) :
-    (Request.checkedResult "answer" (.oneSample "a" n reference level)
+    (Request.checkedResult "answer"
+      (.method "a" .binomialExactOneSided (Methods.BinomialExactOneSided.Data.mk n reference level))
       (.oneSample count critical r)).Holds i ↔
     ((OneSampleBinomial.policy ⟨n, count⟩).law reference.point).real {x | count ≤ x} =
       asReal r.pValue ∧
@@ -184,7 +188,8 @@ example (n count critical : ℕ) (reference level : ProbabilityFraction) (r : Re
       (asReal level)).statement := Iff.rfl
 
 example (sizes : Stages) (reference bound : ProbabilityFraction) (first a b : ℕ) (reject : Bool) :
-    (Request.checkedResult "answer" (.twoStage "a" sizes (.threshold a b) reference)
+    (Request.checkedResult "answer"
+      (.method "a" .twoStage (Methods.TwoStage.Data.mk sizes (.threshold a b) reference))
       (.twoStage first none false reject bound)).Holds i ↔
     let design : TwoStageBinomial.Design :=
       ⟨sizes.first, sizes.second, fun x => decide (a < x), fun x y => decide (b < x + y)⟩
@@ -200,7 +205,8 @@ example (n x : ℕ) (confidence tail : ProbabilityFraction) (ends : Endpoints) :
       ends.lower.point ≤ p ∧ p ≤ ends.upper.point) := Iff.rfl
 
 example (n c : ℕ) (reference level rate power error : ProbabilityFraction) :
-    (Request.planned "plan" (.meets (.oneSample "a" n reference level))
+    (Request.planned "plan" (.meets
+      (.method "a" .binomialExactOneSided (Methods.BinomialExactOneSided.Data.mk n reference level)))
       ⟨.response rate, power, error⟩ (some (.oneSample n c))).Holds i ↔
     let design : OneSampleBinomial.Design := ⟨n, c⟩
     let analysis := OneSampleBinomial.analysis design reference.point
@@ -213,7 +219,7 @@ def trial : Model := { outcome := .binary, sizes := ⟨10, 10, by decide, by dec
 def level : SignificanceLevel := ⟨1 / 20, by norm_num, by norm_num⟩
 
 def exactMember : Test :=
-  .exact "f" .fisherOneSided (fixed trial) ⟨.proportion_difference_at_most, trial, some 0⟩ level
+  .method "f" .fisher (.greater (fixed trial) ⟨.proportion_difference_at_most, trial, some 0⟩ level)
 
 def conditionalFamily (member : Test) : Program :=
   ⟨[.familywise (.bonferroni "family" [member] level none)], []⟩

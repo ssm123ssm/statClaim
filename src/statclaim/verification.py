@@ -121,9 +121,19 @@ def _run(args: list[str], project: Path, timeout: float, logs: list[str], stage:
         raise VerificationError(stage, f"{stage} timed out after {timeout:g} seconds.") from error
     logs.extend([stdout, stderr])
     if process.returncode:
-        detail = (stderr + stdout).strip()[-6000:]
+        detail = _failure_detail((stderr + stdout).strip())
         raise VerificationError(stage, f"{stage} exited with code {process.returncode}: {detail}")
     return stdout + stderr
+
+
+def _failure_detail(output: str, limit: int = 6000) -> str:
+    """The end of a failed run's output, after its first error line when that is cut off:
+    the first error says what failed, and a long one can push it out of the tail."""
+    if len(output) <= limit:
+        return output
+    first = next((line for line in output.splitlines() if ": error" in line), "")[:500]
+    tail = output[-limit:]
+    return f"{first}\n...\n{tail}" if first and first not in tail else tail
 
 
 NEEDS_LEAN = (

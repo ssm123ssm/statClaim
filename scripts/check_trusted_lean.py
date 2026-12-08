@@ -35,16 +35,20 @@ ROLE = {
     "StatClaim/Semantics/Grades.lean": "all",
     "StatClaim/Semantics/Encode.lean": "all",
     "StatClaim/Generated/Methods.lean": "all",
-    "StatClaim/Semantics/Exact.lean": "statements",
-    "StatClaim/Semantics/Results.lean": "statements",
+    "StatClaim/Spec/Data.lean": "all",
+    "StatClaim/Spec/Form.lean": "all",
+    "StatClaim/Spec/Contracts.lean": "all",
+    "StatClaim/Spec/Method.lean": "all",
+    "StatClaim/Spec/Checked.lean": "statements",
+    "StatClaim/Spec/FormLemmas.lean": "none",
+    "StatClaim/Methods/Registry.lean": "all",
     "StatClaim/Semantics/Intervals.lean": "statements",
-    "StatClaim/Semantics/Plans.lean": "statements",
     "StatClaim/Semantics/Soundness.lean": "none",
     "StatClaim/Semantics/Theorems.lean": "none",
     "StatClaim/Semantics/Injective.lean": "none",
 }
 # Files whose headers must state their role.
-MARKED = ("StatClaim/Semantics/", "StatClaim/Generated/")
+MARKED = ("StatClaim/Semantics/", "StatClaim/Generated/", "StatClaim/Spec/")
 
 INTRO = """# Trusted Lean
 
@@ -53,10 +57,12 @@ those definitions. Lean's kernel checks every proof, so proofs need no review. T
 lists every Lean file of the library with what in it is trusted:
 
 - **Trusted in full**: the semantics' syntax, the meaning of every claim, its premises
-  and grade, the contracts, the encoding of a program as data, and the generated
-  registry of cited methods and procedures.
-- **Definitions trusted**: the objects and procedures claims are stated in, and the
-  statement of each checked claim; Lean checks the theorems and each check's soundness.
+  and grade, the contracts, the encoding of a program as data, the interface every method
+  fills (`Spec/Method.lean`), and the generated registries of methods, cited methods and
+  procedures.
+- **Definitions trusted**: the objects and procedures claims are stated in, each method's
+  form, contract and statements (`StatClaim/Methods/`), and the statement of each checked
+  claim; Lean checks the theorems and each check's soundness.
 - **Not trusted**: proofs only.
 
 Beyond these files, Lean's kernel, its JSON printer, the toolchain and the StatClaim

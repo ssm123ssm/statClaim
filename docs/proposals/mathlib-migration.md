@@ -1,6 +1,6 @@
 # Mathlib-inspired architecture
 
-Status: in progress. Step 2 done.
+Status: in progress. Steps 2–5 done.
 
 ## Aim
 
@@ -35,6 +35,33 @@ five, `randomised`, `oneSample`, `oneSampleScore`, `oneSampleWald`, `twoStage`).
 6. **The library stands alone.** Foundations import only Mathlib and each other.
 7. **Lean's own documentation**: doc-gen4 and a blueprint.
 
+## Design
+
+A registered method owns one canonical test key (`fisher`, `wald_test`,
+`binomial_score_test`, ...); variants that share a key, such as the two-sided, one-sided
+and margin forms of Fisher's test, are one method whose data records the variant. A
+method supplies, in its own file under `StatClaim/Methods/`:
+
+- its data (the declared design, null, level and parameters) and its canonical form;
+- that the form determines the data (`form_injective`), using the encoding lemmas of
+  `StatClaim/Spec/`;
+- its contract, its Type I statement and check, and, when it can be refuted, a checked
+  counterexample;
+- when it can be a member of a combination, its law and rejection event as an
+  `ExactModule`.
+
+`StatClaim/Methods/Registry.lean` is generated from the Python registry of methods: an
+enumeration of the methods, their keys, and the dispatch from a method to its file. The
+semantics has one constructor for every registered method, `Test.method`, and reads
+everything else through the registry, so adding a method edits neither the syntax, the
+encoding, the injectivity proof nor the soundness proof.
+
+Property classes build a method's check from what it proves about its rejection
+region. A test of equal proportions on two binomial arms that rejects by a decidable
+rule on the counts gets a uniform check over the null and a refutation at a rate
+(`EqualProportionsRule`); a test of a fixed rate on one binomial sample gets its exact
+size (`FixedRateRule`).
+
 ## Steps
 
 1. Baseline: above.
@@ -42,8 +69,20 @@ five, `randomised`, `oneSample`, `oneSampleScore`, `oneSampleWald`, `twoStage`).
    grids, Horner evaluation and polynomial bounds, and imports only Mathlib.
    `scripts/check_lean_layers.py` checks every layer's imports in `make lean-check`, and
    that `StatClaim.lean` imports the whole library.
-3. Property classes.
-4. One registry for methods.
-5. Consolidate the method-specific constructors.
+3. Property classes (done): `EqualProportionsRule` (Pearson, likelihood ratio,
+   unequal-arm Wald) and `FixedRateRule` (one-sample score and Wald), each with its
+   generic check and refutation.
+4. One registry (done): `lean_translation/methods.py` lists the methods;
+   `scripts/update_lean_methods.py` writes `StatClaim/Methods/Registry.lean` from it,
+   and `make lean-check` fails when it is out of date. Python writes each test with
+   the same entry. Distinct keys make a test's form determine its method
+   (`MethodId.ofKey_key`).
+5. Consolidate (done): the constructors `fisher`, `exact`, `exactStudy`, `randomised`,
+   `oneSample`, `oneSampleScore`, `oneSampleWald` and `twoStage` are gone; every test
+   Lean proves is `Test.method`. One theorem, `Program.refuted_by`, replaces the eight
+   refutation theorems. Evidence that the meaning is unchanged: the frozen statements
+   of every pinned program (`Agreement.lean`) and the reference statements
+   (`SemanticsReference.lean`) still hold, by `rfl` or rational arithmetic, and every
+   corpus program prints the same canonical form.
 6. Demonstrate with a new method.
 7. Documentation.

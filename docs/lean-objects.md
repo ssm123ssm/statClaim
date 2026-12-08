@@ -64,6 +64,12 @@ and provenance. Naming a claim or marking it assumed provides no proof term.
 | --- | --- |
 | `Semantics.Checked Input` | A proposition determined by the input, a hint type, a Boolean check, and a proof that a successful check establishes the proposition |
 | `Semantics.ExactModule` | A sampling law, null, rejection event, and Type I check, with optional result, interval, and power checks |
+| `Semantics.Method` | A registered method: its tests' data, canonical form and the proof that the form determines the data, contract, Type I statement and check, and optional result, planning and refutation checks |
+| `Semantics.Member` | A method's test as a member of a combination: its law, null and rejection event, with the bound its Type I claim gives |
+| `Semantics.MethodId` | The generated registry of methods (`StatClaim/Methods/Registry.lean`); `Test.method` reads every method through it |
+| `Semantics.EqualProportionsRule` | A two-arm test of equal proportions that rejects by a decidable rule on the counts: a uniform check over the null and a refutation at a rate |
+| `Semantics.FixedRateRule` | A one-sample test of a fixed binomial rate that rejects by a decidable rule: its exact size and a refutation |
+| `Semantics.Program.refuted_by` | A checked witness refutes a Type I claim, for every method that gives one |
 | `Semantics.Program.Hints r` | The evidence data Lean expects for request `r`. `Program.checkAt` validates it before `Program.sound` proves the claim. |
 | `Semantics.Request` | The Type I, familywise, observed result, interval, or planning claim to check |
 | `Semantics.Program.encode` | The canonical claims, declarations, and certified values used to bind a proof to its inputs |

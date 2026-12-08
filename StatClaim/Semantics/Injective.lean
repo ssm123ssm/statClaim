@@ -1,6 +1,7 @@
 module
 
 public import StatClaim.Semantics.Encode
+public import StatClaim.Spec.FormLemmas
 
 /-!
 # The canonical form determines the program
@@ -32,367 +33,6 @@ set_option autoImplicit false
 
 namespace StatClaim.Semantics
 
-/-! ## Printing rationals -/
-
-theorem digits_isDigit (n : ℕ) : ∀ c ∈ Nat.toDigits 10 n, c.isDigit = true :=
-  fun _ h => Nat.isDigit_of_mem_toDigits (by decide) (by decide) h
-
-theorem digits_inj {a b : ℕ} (h : Nat.toDigits 10 a = Nat.toDigits 10 b) : a = b := by
-  have := congrArg (fun l => Nat.ofDigitChars 10 l 0) h
-  simpa [Nat.ofDigitChars_toDigits] using this
-
-/-- An integer's characters: a minus sign when negative, then its digits. -/
-def intChars (z : ℤ) : List Char :=
-  (if z < 0 then ['-'] else []) ++ Nat.toDigits 10 z.natAbs
-
-theorem repr_int_toList (z : ℤ) : z.repr.toList = intChars z := by
-  rw [Int.repr_eq_ite]
-  unfold intChars
-  by_cases h : 0 ≤ z
-  · have h' : ¬ z < 0 := by omega
-    have e : z.toNat = z.natAbs := by omega
-    simp [h, h', e]
-  · have h' : z < 0 := by omega
-    have e : (-z).toNat = z.natAbs := by omega
-    simp [h, h', e, String.toList_append]
-
-theorem intChars_no_slash (z : ℤ) : '/' ∉ intChars z := by
-  intro h
-  simp only [intChars, List.mem_append] at h
-  rcases h with h | h
-  · split_ifs at h <;> simp_all
-  · have := digits_isDigit _ _ h; revert this; decide
-
-theorem intChars_inj {a b : ℤ} (h : intChars a = intChars b) : a = b := by
-  have sign : ∀ z : ℤ, (intChars z).head? = some '-' ↔ z < 0 := by
-    intro z
-    unfold intChars
-    split_ifs with neg
-    · simp [neg]
-    · simp only [List.nil_append, neg, iff_false]
-      intro head
-      have := digits_isDigit z.natAbs '-' (List.mem_of_head? head)
-      revert this; decide
-  have signs : a < 0 ↔ b < 0 := by rw [← sign, ← sign, h]
-  unfold intChars at h
-  have abs : a.natAbs = b.natAbs := by
-    apply digits_inj
-    split_ifs at h <;> simp_all
-  omega
-
-theorem takeWhile_intChars (z : ℤ) (rest : List Char) (h : ∀ c ∈ rest.head?, c = '/') :
-    (intChars z ++ rest).takeWhile (· ≠ '/') = intChars z := by
-  rw [List.takeWhile_append_of_pos]
-  · cases rest with
-    | nil => simp
-    | cons c rest => simp_all
-  · intro c mem
-    have := intChars_no_slash z
-    simp only [ne_eq, decide_eq_true_eq]
-    rintro rfl
-    exact this mem
-
-/-- Rationals print as different strings. -/
-theorem ratString_injective : Function.Injective ratString := by
-  intro a b h
-  have chars := congrArg String.toList h
-  have parts : ∀ q : ℚ, (ratString q).toList =
-      intChars q.num ++ (if q.den = 1 then [] else '/' :: Nat.toDigits 10 q.den) := by
-    intro q
-    unfold ratString
-    split_ifs <;> simp [String.toList_append, repr_int_toList]
-  rw [parts, parts] at chars
-  have nums : a.num = b.num := by
-    apply intChars_inj
-    have := congrArg (List.takeWhile (· ≠ '/')) chars
-    rwa [takeWhile_intChars, takeWhile_intChars] at this <;> split_ifs <;> simp
-  rw [nums] at chars
-  have rest := List.append_cancel_left chars
-  have dens : a.den = b.den := by
-    by_cases h₁ : a.den = 1 <;> by_cases h₂ : b.den = 1 <;>
-      simp only [h₁, h₂, ite_true, ite_false] at rest
-    · omega
-    · simp at rest
-    · simp at rest
-    · exact digits_inj (List.cons.inj rest).2
-  exact Rat.ext nums dens
-
-theorem allocationString_injective {a b : ℕ} (h : allocationString a = allocationString b) :
-    a = b := by
-  unfold allocationString at h
-  split_ifs at h with ha hb hb
-  · omega
-  · have := congrArg String.toList h; simp [String.toList_append] at this
-  · have := congrArg String.toList h; simp [String.toList_append] at this
-  · have := congrArg String.toList h
-    simp [String.toList_append] at this
-    exact digits_inj this
-
-/-! ## Values -/
-
-theorem ProbabilityFraction.ext_value {p q : ProbabilityFraction} (h : p.value = q.value) :
-    p = q := by
-  obtain ⟨pn, pd, _, hp, rp⟩ := p
-  obtain ⟨qn, qd, _, hq, rq⟩ := q
-  have := Rat.div_int_inj (a := pn) (b := pd) (c := qn) (d := qd) (by exact_mod_cast hp)
-    (by exact_mod_cast hq) (by simpa using rp) (by simpa using rq)
-    (by simp only [ProbabilityFraction.value] at h; push_cast; exact h)
-  simp only [Nat.cast_inj] at this
-  obtain ⟨rfl, rfl⟩ := this
-  rfl
-
-theorem SignificanceLevel.ext_value {a b : SignificanceLevel} (h : a.value = b.value) : a = b := by
-  cases a; cases b; simp_all
-
-theorem FixedSampleDesign.ext_sizes {a b : FixedSampleDesign} (h₁ : a.nControl = b.nControl)
-    (h₂ : a.nTreatment = b.nTreatment) : a = b := by
-  cases a; cases b; simp_all
-
-@[simp] theorem Form.rat_inj {a b : ℚ} : Form.rat a = Form.rat b ↔ a = b :=
-  ⟨fun h => ratString_injective (Form.str.inj h), (· ▸ rfl)⟩
-
-@[simp] theorem Form.prob_inj {a b : ProbabilityFraction} : Form.prob a = Form.prob b ↔ a = b :=
-  ⟨fun h => ProbabilityFraction.ext_value (Form.rat_inj.1 h), (· ▸ rfl)⟩
-
-@[simp] theorem Form.level_inj {a b : SignificanceLevel} : Form.level a = Form.level b ↔ a = b :=
-  ⟨fun h => SignificanceLevel.ext_value (Form.rat_inj.1 h), (· ▸ rfl)⟩
-
-theorem option_map_inj {α : Type} {f : α → Form} (hf : ∀ a b, f a = f b → a = b)
-    {a b : Option α} : a.map f = b.map f ↔ a = b :=
-  (Option.map_injective (fun a b h => hf a b h)).eq_iff
-
-theorem list_map_inj {α : Type} {f : α → Form} (hf : ∀ a b, f a = f b → a = b)
-    {a b : List α} : a.map f = b.map f ↔ a = b :=
-  (List.map_injective_iff.2 (fun a b h => hf a b h)).eq_iff
-
-@[simp] theorem map_str {a b : Option String} : a.map Form.str = b.map Form.str ↔ a = b :=
-  option_map_inj fun _ _ h => Form.str.inj h
-
-@[simp] theorem map_nat {a b : Option ℕ} : a.map Form.nat = b.map Form.nat ↔ a = b :=
-  option_map_inj fun _ _ h => Form.nat.inj h
-
-@[simp] theorem map_rat {a b : Option ℚ} : a.map Form.rat = b.map Form.rat ↔ a = b :=
-  option_map_inj fun _ _ h => Form.rat_inj.1 h
-
-@[simp] theorem map_prob {a b : Option ProbabilityFraction} :
-    a.map Form.prob = b.map Form.prob ↔ a = b :=
-  option_map_inj fun _ _ h => Form.prob_inj.1 h
-
-@[simp] theorem list_str {a b : List String} : a.map Form.str = b.map Form.str ↔ a = b :=
-  list_map_inj fun _ _ h => Form.str.inj h
-
-@[simp] theorem list_nat {a b : List ℕ} : a.map Form.nat = b.map Form.nat ↔ a = b :=
-  list_map_inj fun _ _ h => Form.nat.inj h
-
-@[simp] theorem list_rat {a b : List ℚ} : a.map Form.rat = b.map Form.rat ↔ a = b :=
-  list_map_inj fun _ _ h => Form.rat_inj.1 h
-
-@[simp] theorem list_rows {a b : List (List ℚ)} :
-    a.map (fun row => Form.arr (row.map .rat)) = b.map (fun row => Form.arr (row.map .rat)) ↔
-      a = b :=
-  list_map_inj fun _ _ h => list_rat.1 (Form.arr.inj h)
-
-/-! ## Objects -/
-
-/-- The first value an object's entries give a key. -/
-def firstSome (key : String) : List (String × Option Form) → Option Form
-  | [] => none
-  | (k, v) :: rest => if k = key then v.or (firstSome key rest) else firstSome key rest
-
-def findField (key : String) : List (String × Form) → Option Form
-  | [] => none
-  | (k, v) :: rest => if k = key then some v else findField key rest
-
-/-- The value an object gives a key. -/
-def Form.get (key : String) : Form → Option Form
-  | .obj fields => findField key fields
-  | _ => none
-
-@[simp] theorem get_object (key : String) (e : List (String × Option Form)) :
-    (Form.object e).get key = firstSome key e := by
-  induction e with
-  | nil => rfl
-  | cons head rest ih =>
-    obtain ⟨k, v⟩ := head
-    cases v <;> simp_all [Form.object, Form.get, firstSome, findField]
-
-@[simp] theorem firstSome_nil (key : String) : firstSome key [] = none := rfl
-
-@[simp] theorem firstSome_cons (key k : String) (v : Option Form) (rest) :
-    firstSome key ((k, v) :: rest) =
-      if k = key then v.or (firstSome key rest) else firstSome key rest := rfl
-
-/-- Equal objects with the same keys, in an order without repeats, have equal entries. -/
-theorem object_inj {e₁ e₂ : List (String × Option Form)}
-    (keys : e₁.map Prod.fst = e₂.map Prod.fst) (nodup : (e₁.map Prod.fst).Nodup)
-    (h : Form.object e₁ = Form.object e₂) : e₁.map Prod.snd = e₂.map Prod.snd := by
-  induction e₁ generalizing e₂ with
-  | nil => cases e₂ <;> simp_all
-  | cons head rest ih =>
-    obtain ⟨k, v⟩ := head
-    cases e₂ with
-    | nil => simp at keys
-    | cons head₂ rest₂ =>
-      obtain ⟨k₂, w⟩ := head₂
-      simp only [List.map_cons, List.cons.injEq] at keys nodup ⊢
-      obtain ⟨rfl, keys⟩ := keys
-      simp only [List.nodup_cons] at nodup
-      have absent : ∀ (l : List (String × Option Form)) (x : Form),
-          l.map Prod.fst = rest.map Prod.fst →
-          (k, x) ∉ l.filterMap (fun (key, value) => value.map (key, ·)) := by
-        intro l x same mem
-        simp only [List.mem_filterMap, Option.map_eq_some_iff, Prod.mk.injEq] at mem
-        obtain ⟨⟨k', v'⟩, mem', _, _, rfl, rfl⟩ := mem
-        exact nodup.1 (same ▸ List.mem_map_of_mem (f := Prod.fst) mem')
-      cases v <;> cases w <;>
-        simp only [Form.object, List.filterMap_cons, Option.map_none, Option.map_some,
-          Form.obj.injEq, List.cons.injEq, Prod.mk.injEq, true_and] at h ⊢
-      · exact ih keys nodup.2 (by simpa [Form.object] using h)
-      · exact absurd (h ▸ List.mem_cons_self) (absent _ _ rfl)
-      · exact absurd (h ▸ List.mem_cons_self) (absent _ _ keys.symm)
-      · exact ⟨congrArg some h.1, ih keys nodup.2 (by simpa [Form.object] using h.2)⟩
-
-/-- Equal objects written with the same literal keys: their entries, as equations. -/
-syntax "same_object " ident " as " ident : tactic
-macro_rules
-  | `(tactic| same_object $h as $entries) => `(tactic| (
-      have $entries:ident := object_inj (h := $h) (keys := ?keys) (nodup := ?nodup)
-      case keys => rfl
-      case nodup => simp only [List.map_cons, List.map_nil]; decide
-      simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true,
-        Option.some.injEq] at $entries:ident))
-
-/-- Two objects that give a key different values. -/
-syntax "separate " ident " [" str,* "]" : tactic
-macro_rules
-  | `(tactic| separate $h [$keys,*]) => do
-    let tactics ← keys.getElems.mapM fun key =>
-      `(tactic| (have seen := congrArg (Form.get $key) $h; simp at seen; done))
-    `(tactic| first $[| $tactics:tactic]*)
-
-/-! ## Records -/
-
-theorem Generated.OutcomeKind.constructor_inj {a b : Generated.OutcomeKind}
-    (h : a.constructor = b.constructor) : a = b := by
-  cases a <;> cases b <;> simp_all [Generated.OutcomeKind.constructor]
-
-theorem Generated.NullKey.key_inj {a b : Generated.NullKey} (h : a.key = b.key) : a = b := by
-  cases a <;> cases b <;> simp_all [Generated.NullKey.key]
-
-theorem Generated.ObservationalDesign.key_inj {a b : Generated.ObservationalDesign}
-    (h : a.key = b.key) : a = b := by
-  cases a <;> cases b <;> simp_all [Generated.ObservationalDesign.key]
-
-theorem Generated.Scale.key_inj {a b : Generated.Scale} (h : a.key = b.key) : a = b := by
-  cases a <;> cases b <;> simp_all [Generated.Scale.key]
-
-theorem Generated.Survey.key_inj {a b : Generated.Survey} (h : a.key = b.key) : a = b := by
-  cases a <;> cases b <;> simp_all [Generated.Survey.key]
-
-@[simp] theorem strata_inj {a b : List (ℕ × ℕ)} :
-    a.map (fun x => Form.arr [.nat x.1, .nat x.2]) =
-      b.map (fun x => Form.arr [.nat x.1, .nat x.2]) ↔ a = b :=
-  (List.map_injective_iff.2 (fun x y h => by
-    simp only [Form.arr.injEq, List.cons.injEq, Form.nat.injEq, and_true] at h
-    exact Prod.ext h.1 h.2)).eq_iff
-
-theorem pairs_inj {a b : Option (ℕ × ℕ)}
-    (h₁ : a.map (fun x => Form.nat x.1) = b.map (fun x => Form.nat x.1))
-    (h₂ : a.map (fun x => Form.nat x.2) = b.map (fun x => Form.nat x.2)) : a = b := by
-  cases a <;> cases b <;> simp_all [Prod.ext_iff]
-
-@[simp] theorem Model.form_inj {a b : Model} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold Model.form at h
-  same_object h as entries
-  obtain ⟨o, ⟨c, t, _, _⟩, cl, r, st, bs, p, be, m, n⟩ := a
-  obtain ⟨o', ⟨c', t', _, _⟩, cl', r', st', bs', p', be', m', n'⟩ := b
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := entries
-  simp only [map_str, map_nat, Form.str.injEq, Form.nat.injEq] at *
-  have := Generated.OutcomeKind.constructor_inj h6
-  have := pairs_inj h3 h4
-  have : st = st' := by
-    by_cases e : st = [] <;> by_cases e' : st' = [] <;>
-      simp_all [List.isEmpty_iff]
-  subst_vars
-  rfl
-
-@[simp] theorem Study.form_inj {a b : Study} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold Study.form at h
-  same_object h as entries
-  obtain ⟨d, n, ca, co, e, u, p, x, o, xs, os, s, cl⟩ := a
-  obtain ⟨d', n', ca', co', e', u', p', x', o', xs', os', s', cl'⟩ := b
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := entries
-  simp only [map_nat, Form.str.injEq] at *
-  have := Generated.ObservationalDesign.key_inj h11
-  have : xs = xs' := by
-    cases xs <;> cases xs' <;> simp_all [Generated.Scale.key]
-  have : os = os' := by
-    cases os <;> cases os' <;> simp_all [Generated.Scale.key]
-  have : s = s' := by
-    cases s <;> cases s' <;> simp_all [Generated.Survey.key]
-  subst_vars
-  rfl
-
-@[simp] theorem Stopping.form_inj {a b : Stopping} : a.form = b.form ↔ a = b := by
-  cases a <;> cases b <;> simp [Stopping.form]
-
-@[simp] theorem Design.form_inj {a b : Design} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold Design.form at h
-  same_object h as entries
-  cases a; cases b
-  simp_all
-
-@[simp] theorem StudyDesign.form_inj {a b : StudyDesign} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold StudyDesign.form at h
-  same_object h as entries
-  cases a; cases b
-  simp_all
-
-@[simp] theorem StudyNull.form_inj {a b : StudyNull} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold StudyNull.form at h
-  same_object h as entries
-  cases a; cases b
-  simp_all
-
-@[simp] theorem Null.form_inj {a b : Null} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold Null.form at h
-  same_object h as entries
-  obtain ⟨k, m, v⟩ := a
-  obtain ⟨k', m', v'⟩ := b
-  simp only [Model.form_inj, Form.str.injEq, map_rat] at entries
-  obtain ⟨rfl, hk, rfl⟩ := entries
-  rw [Generated.NullKey.key_inj hk]
-
-@[simp] theorem scopeForm_inj {a b : Interface.Scope} : scopeForm a = scopeForm b ↔ a = b := by
-  cases a <;> cases b <;> simp [scopeForm]
-
-@[simp] theorem Stages.form_inj {a b : Stages} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold Stages.form at h
-  same_object h as entries
-  cases a; cases b
-  simp_all
-
-@[simp] theorem StageRule.form_inj {a b : StageRule} : a.form = b.form ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  cases a <;> cases b <;> simp only [StageRule.form] at h
-  · same_object h as entries; simp_all
-  · separate h ["kind"]
-  · separate h ["kind"]
-  · same_object h as entries; simp_all
-
-@[simp] theorem oneArmForm_inj {a b : ℕ} : oneArmForm a = oneArmForm b ↔ a = b := by
-  refine ⟨fun h => ?_, (· ▸ rfl)⟩
-  unfold oneArmForm at h
-  same_object h as entries
-  simp_all
-
 /-! ## Canonical programs -/
 
 deriving instance DecidableEq for Generated.TrialMethod
@@ -400,33 +40,18 @@ deriving instance DecidableEq for Generated.AssociationMethod
 
 /-- The tests a conditional combination assumes as members, wrapped in `Test.member`. -/
 def Test.isExactMember : Test → Bool
-  | .exact .. | .exactStudy .. | .randomised .. => true
+  | .method _ id d => id.method.assumable d
   | _ => false
 
-/-- Whether an exact test of association is the one for its study: fixed groups when the
-study is a case-control study or fixes both exposure groups. -/
-def ExactStudyKind.matchesStudy (kind : ExactStudyKind) (study : Study) : Bool :=
-  let groups := study.design == .case_control || (study.exposed.isSome && study.unexposed.isSome)
-  match kind with
-  | .fisherGroups => groups
-  | .fisherMixture => !groups
-  | _ => true
-
 mutual
-/-- A test in canonical form: the margin its kind records is its null's, its exact test
-of association is the one for its study, a cited method is a registry entry, and the
-members of a conditional combination are wrapped exactly when they are exact. -/
+/-- A test in canonical form: a method's test has the hints its form gives, a cited method
+is a registry entry, and the members of a conditional combination are wrapped exactly when
+they are exact. -/
 def Test.canonical : Test → Bool
-  | .exact _ (.margin margin _) _ null _
-  | .exact _ (.farringtonManning margin _) _ null _ => null.value == some margin
-  | .exact _ (.proportionZ false _) design .. =>
-    decide (design.model.sizes.nControl = design.model.sizes.nTreatment)
-  | .exact _ (.unbalancedWald _) design .. =>
-    decide (design.model.sizes.nControl ≠ design.model.sizes.nTreatment)
-  | .exactStudy _ kind design .. => kind.matchesStudy design.model
+  | .method _ id d => id.method.canonical d
   | .member _ => false
-  | .assumed _ (.cited method) .. => Generated.trialMethods.contains method
-  | .associated _ method .. => Generated.associationMethods.contains method
+  | .assumed _ (.cited cited) .. => Generated.trialMethods.contains cited
+  | .associated _ cited .. => Generated.associationMethods.contains cited
   | .bonferroni _ members _ none | .looks _ members _ | .sequence _ members _ =>
     Test.canonicalMembers true members
   | .procedure _ rule members _ weights rows =>
@@ -444,13 +69,15 @@ def Test.canonicalMembers (conditional : Bool) : List Test → Bool
 termination_by structural ts => ts
 end
 
+/-- The margin of a test on a grid. -/
+def Test.gridMargin : Test → Option ℚ
+  | .method _ id d => id.method.gridMargin d
+  | _ => none
+
 /-- A result's hints are the values its test and data give. -/
 def ResultData.fits (t : Test) : ResultData → Bool
   | .fisher _ _ _ _ bound => bound.value == t.alpha
-  | .margin _ _ bound gridded => bound.value == t.alpha &&
-      (match t with
-      | .exact _ (.margin value _) .. => gridded == value
-      | _ => false)
+  | .margin _ _ bound gridded => bound.value == t.alpha && t.gridMargin == some gridded
   | .rate events share _ => share.value == events.share
   | _ => true
 
@@ -468,7 +95,7 @@ def PlanningPoint.canonical : PlanningPoint → Bool
   | _ => true
 
 def Test.isOneSample : Test → Bool
-  | .oneSample .. => true
+  | .method _ id _ => id.method.oneArm
   | _ => false
 
 /-- A search's kind and range as the canonical program gives them: only searches of arms
@@ -510,13 +137,10 @@ theorem trial_key_inj : ∀ m₁ ∈ Generated.trialMethods, ∀ m₂ ∈ Genera
 theorem association_key_inj : ∀ m₁ ∈ Generated.associationMethods,
     ∀ m₂ ∈ Generated.associationMethods, m₁.key = m₂.key → m₁ = m₂ := by decide +kernel
 
-/-- The keys of the tests a canonical program writes by name, other than cited ones. -/
+/-- The keys of the tests a canonical program writes by name, other than cited ones: the
+registered methods' and the declared test's. -/
 def reservedKeys : List String :=
-  ["fisher", "wald_test", "score_test", "pearson_test", "likelihood_ratio_test",
-    "farrington_manning", "fisher_exact",
-    "mcnemar", "mcnemar_asymptotic", "rate_test", "randomisation",
-    "binomial_exact_one_sided", "binomial_score_test",
-    "binomial_wald_test", "two_stage", "declared_test"]
+  MethodId.all.map (·.method.key) ++ ["declared_test"]
 
 def trialKeys : List String := Generated.trialMethods.map (·.key)
 
@@ -585,26 +209,12 @@ theorem procedure_get {key : String} (outside : key ∉ combinationKeys)
   rw [firstSome_append, firstSome_append, firstSome_entries]
   simp [Ne.symm h₁, Ne.symm h₂, Ne.symm h₃, Ne.symm h₄, Ne.symm h₅]
 
-/-- The text a form gives a key. -/
-def Form.text (key : String) (f : Form) : Option String :=
-  match f.get key with
-  | some (.str s) => some s
-  | _ => none
 
 /-- Which kind of test a canonical test's form is. -/
 def Form.tag (f : Form) : ℕ :=
   match f.text "test" with
   | some s =>
-    if s = "fisher" then
-      if f.get "alternative" = none then 0 else 1
-    else if s = "wald_test" ∨ s = "score_test" ∨ s = "farrington_manning" ∨ s = "pearson_test" ∨
-      s = "likelihood_ratio_test" then 1
-    else if s ∈ ["fisher_exact", "mcnemar", "mcnemar_asymptotic", "rate_test"] then 3
-    else if s = "randomisation" then 4
-    else if s = "binomial_exact_one_sided" then 5
-    else if s = "two_stage" then 6
-    else if s = "binomial_score_test" then 15
-    else if s = "binomial_wald_test" then 16
+    if (MethodId.ofKey s).isSome then 1
     else if s = "declared_test" ∨ s ∈ trialKeys then 8
     else 9
   | none =>
@@ -614,14 +224,7 @@ def Form.tag (f : Form) : ℕ :=
     else 14
 
 def Test.tag : Test → ℕ
-  | .fisher .. => 0
-  | .exact .. => 1
-  | .exactStudy .. => 3
-  | .randomised .. => 4
-  | .oneSample .. => 5
-  | .oneSampleScore .. => 15
-  | .oneSampleWald .. => 16
-  | .twoStage .. => 6
+  | .method .. => 1
   | .member _ => 7
   | .assumed .. => 8
   | .associated .. => 9
@@ -630,35 +233,52 @@ def Test.tag : Test → ℕ
   | .procedure .. => 13
   | .sequence .. => 14
 
+/-- A key the registry finds names a registered method. -/
+theorem MethodId.key_of_ofKey {s : String} {id : MethodId} (h : MethodId.ofKey s = some id) :
+    id.method.key = s := by
+  unfold MethodId.ofKey at h
+  have := List.find?_some h
+  simpa using this
+
+theorem MethodId.ofKey_reserved {s : String} (h : (MethodId.ofKey s).isSome = true) :
+    s ∈ reservedKeys := by
+  obtain ⟨id, found⟩ := Option.isSome_iff_exists.mp h
+  have key := MethodId.key_of_ofKey found
+  have listed : id ∈ MethodId.all := by cases id <;> decide
+  simp only [reservedKeys, List.mem_append, List.mem_map]
+  exact Or.inl ⟨id, listed, key⟩
+
 theorem Test.tag_form : (t : Test) → t.canonical → t.form.tag = t.tag
-  | .exact _ .fisherOneSided .., _ | .exact _ (.margin ..) .., _ => by
-    simp [Test.form, Form.tag, Form.text, Test.tag]
-  | .exact _ (.farringtonManning ..) .., _ | .exact _ (.pearson ..) .., _
-  | .exact _ (.likelihoodRatio _) .., _ | .exact _ (.unbalancedWald _) .., _ => by
-    simp [Test.form, Form.tag, Form.text, Test.tag]
-  | .exact _ (.proportionZ pooled _) .., _ => by
-    cases pooled <;> simp [Test.form, Form.tag, Form.text, Test.tag, ExactKind.key]
-  | .exactStudy _ kind .., _ => by
-    cases kind <;> simp [Test.form, Form.tag, Form.text, Test.tag, ExactStudyKind.key]
+  | .method _ id d, _ => by
+    simp [Test.form, Form.tag, (id.method).form_key d, MethodId.ofKey_key, Test.tag]
   | .member _, c => by simp [Test.canonical] at c
   | .assumed _ (.cited m) .., c => by
     simp only [Test.canonical, List.contains_iff_mem] at c
     have free := trial_key_free m c
     have listed : m.key ∈ trialKeys := List.mem_map_of_mem c
-    simp only [reservedKeys, List.mem_cons, List.not_mem_nil, or_false, not_or] at free
-    simp [Test.form, Form.tag, Form.text, Test.tag, free, listed]
-  | .assumed _ (.declared ..) .., _ => by simp [Test.form, Form.tag, Form.text, Test.tag]
+    have unregistered : (MethodId.ofKey m.key).isSome = false := by
+      cases found : (MethodId.ofKey m.key).isSome
+      · rfl
+      · exact absurd (MethodId.ofKey_reserved found) free
+    simp [Test.form, Form.tag, Form.text, Test.tag, unregistered, listed]
+  | .assumed _ (.declared ..) .., _ => by
+    have unregistered : (MethodId.ofKey "declared_test").isSome = false := by decide
+    simp [Test.form, Form.tag, Form.text, Test.tag, unregistered]
   | .associated _ m .., c => by
     simp only [Test.canonical, List.contains_iff_mem] at c
     have free := association_key_free m c
-    simp only [reservedKeys, List.mem_cons, List.not_mem_nil, or_false, not_or] at free
-    simp [Test.form, Form.tag, Form.text, Test.tag, free]
+    have unregistered : (MethodId.ofKey m.key).isSome = false := by
+      cases found : (MethodId.ofKey m.key).isSome
+      · rfl
+      · exact absurd (MethodId.ofKey_reserved found) free.1
+    have declared : m.key ≠ "declared_test" := fun h =>
+      free.1 (by simp [reservedKeys, h])
+    simp [Test.form, Form.tag, Form.text, Test.tag, unregistered, declared, free.2]
   | .procedure _ rule .., _ => by
     cases rule <;> simp [Test.form, Form.tag, Form.text, Test.tag, procedureMethods,
       Generated.procedures, Generated.Procedure.entries, Generated.Procedure.fields,
       Generated.Procedure.graph, Generated.Procedure.field]
-  | .bonferroni _ _ _ none, _ | .bonferroni _ _ _ (some _), _ | .fisher .., _
-  | .randomised .., _ | .oneSample .., _ | .oneSampleScore .., _ | .oneSampleWald .., _ | .twoStage .., _ | .looks .., _
+  | .bonferroni _ _ _ none, _ | .bonferroni _ _ _ (some _), _ | .looks .., _
   | .sequence .., _ => by
     simp [Test.form, Form.tag, Form.text, Test.tag, procedure_methods_free]
 
@@ -681,7 +301,7 @@ theorem canonicalMembers_cons {c : Bool} {t : Test} {ts : List Test}
     exact ⟨Or.inl ⟨u, rfl, h.1.1.1, h.1.1.2, h.1.2⟩, h.2⟩
   all_goals
     simp only [Test.canonicalMembers, Bool.and_eq_true] at h
-    exact ⟨Or.inr ⟨rfl, by simp [Test.isExactMember] at h ⊢; try exact h.1.1, h.1.2⟩, h.2⟩
+    exact ⟨Or.inr ⟨rfl, by cases c <;> simp_all [Test.isExactMember], h.1.2⟩, h.2⟩
 
 @[simp] theorem adjusted_inj {a b : List String} :
     (if a = [] then none else some (Form.arr (a.map .str))) =
@@ -708,57 +328,29 @@ theorem Test.agree (t₁ t₂ : Test) (c₁ : t₁.canonical = true) (c₂ : t�
   have tags := tag_eq c₁ c₂ h
   cases t₁ <;> cases t₂ <;> simp only [Test.tag] at tags <;> (try omega) <;>
     simp only [Test.name] at hn <;> (try subst hn)
-  -- fisher
-  · unfold Test.form at h; same_object h as e
-    simp at e; casesm* _ ∧ _; subst_vars; exact Agree.of_eq rfl
-  -- exact
-  · rename_i k₁ d₁ nl₁ a₁ k₂ d₂ nl₂ a₂
-    cases k₁ <;> cases k₂
-    all_goals repeat cases ‹Bool›
-    all_goals simp only [Test.form, ExactKind.key, Bool.false_eq_true, ite_false, ite_true] at h
-    all_goals try separate h ["ratio_cutoff"]
-    all_goals try separate h ["correction"]
-    all_goals try separate h ["squared_cutoff"]
-    all_goals same_object h as e
-    all_goals simp at e
-    all_goals casesm* _ ∧ _
-    all_goals subst_vars
-    all_goals simp_all [Test.canonical]
-    all_goals try exact Agree.of_eq rfl
-    subst_vars
-    exact ⟨rfl, rfl, fun th => by simp_all [Test.thresholds, Form.object]⟩
-  -- exactStudy
-  · rename_i k₁ d₁ nl₁ a₁ k₂ d₂ nl₂ a₂
-    cases k₁ <;> cases k₂
-    all_goals simp only [Test.form, ExactStudyKind.key] at h
-    all_goals try separate h ["squared_cutoff"]
-    all_goals same_object h as e
-    all_goals simp at e
-    all_goals casesm* _ ∧ _
-    all_goals subst_vars
-    all_goals
-      first
-      | exact Agree.of_eq rfl
-      | (simp only [Test.canonical, ExactStudyKind.matchesStudy] at c₁ c₂
-         first | (rw [c₁] at c₂; simp at c₂) | (rw [c₂] at c₁; simp at c₁))
-  -- randomised
-  · rename_i r₁ r₂
-    unfold Test.form at h; same_object h as e
-    simp [Form.object] at e; casesm* _ ∧ _
-    obtain ⟨_, _, _, _⟩ := r₁; obtain ⟨_, _, _, _⟩ := r₂
-    simp_all; subst_vars; exact Agree.of_eq rfl
-  -- oneSample
-  · unfold Test.form at h; same_object h as e
-    simp at e; casesm* _ ∧ _; subst_vars; exact Agree.of_eq rfl
-  -- oneSampleScore
-  · unfold Test.form at h; same_object h as e
-    simp at e; casesm* _ ∧ _; subst_vars; exact Agree.of_eq rfl
-  -- oneSampleWald
-  · unfold Test.form at h; same_object h as e
-    simp at e; casesm* _ ∧ _; subst_vars; exact Agree.of_eq rfl
-  -- twoStage
-  · unfold Test.form at h; same_object h as e
-    simp at e; casesm* _ ∧ _; subst_vars; exact Agree.of_eq rfl
+  -- method: equal forms give equal keys, so the same method, whose form determines its data
+  · rename_i id₁ d₁ id₂ d₂
+    simp only [Test.form] at h
+    have keys : id₁.method.key = id₂.method.key := by
+      have k₁ := id₁.method.form_key d₁
+      rw [h, id₂.method.form_key d₂] at k₁
+      exact (Option.some.inj k₁).symm
+    have same : id₁ = id₂ := by
+      have found := MethodId.ofKey_key id₁
+      rw [keys, MethodId.ofKey_key id₂] at found
+      exact (Option.some.inj found).symm
+    subst same
+    simp only [Test.canonical] at c₁ c₂
+    obtain ⟨assumable, defined, determined⟩ := id₁.method.form_injective d₁ d₂ c₁ c₂ h
+    refine ⟨by simpa [Test.isExactMember] using assumable, ?_, fun th => ?_⟩
+    · simp only [Test.thresholds]
+      cases e₁ : id₁.method.thresholds d₁ <;> cases e₂ : id₁.method.thresholds d₂ <;>
+        simp_all
+    · have equal : id₁.method.thresholds d₁ = id₁.method.thresholds d₂ := by
+        simp only [Test.thresholds] at th
+        cases e₁ : id₁.method.thresholds d₁ <;> cases e₂ : id₁.method.thresholds d₂ <;>
+          simp_all [Form.object]
+      rw [determined equal]
   -- member
   · simp [Test.canonical] at c₁
   -- assumed
@@ -947,9 +539,10 @@ theorem ResultData.agree {t : Test} {d₁ d₂ : ResultData} (k₁ : d₁.fits t
     obtain ⟨c₁, t₁⟩ := o₁; obtain ⟨c₂, t₂⟩ := o₂
     simp at e₁ e₂; casesm* _ ∧ _; subst_vars
     rw [fits_bound kb₁ kb₂]
-    cases t <;> simp_all
-    rename_i kind _ _ _
-    cases kind <;> simp_all
+    simp only [beq_iff_eq] at kg₁ kg₂
+    rw [kg₁] at kg₂
+    cases Option.some.inj kg₂
+    rfl
   -- association
   · rename_i a₁ r₁ a₂ r₂
     same_object hs as e₁; same_object hr as e₂

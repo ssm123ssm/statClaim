@@ -51,20 +51,13 @@ theorem wald_rejection_iff_real (n : ℕ) (reference cutoff : ℚ) (count : ℕ)
   exact h.symm
 
 def numerator (n a d : ℕ) (cutoff : ℚ) (estimated : Bool := false) : ℕ :=
-  ∑ k ∈ Finset.range (n + 1),
-    if rejects n ((a : ℚ) / d) cutoff k estimated then binomialWeight n a d k else 0
+  countNumerator n a d (rejects n ((a : ℚ) / d) cutoff · estimated)
 
 /-- All feasible count probabilities have denominator `d ^ n`. -/
 theorem probability (n a d : ℕ) (cutoff : ℚ) (ha : a ≤ d) (hd : 0 < d)
     (estimated : Bool := false) :
     (binomial n (ratPoint a d ha hd)).real (rejection n ((a : ℚ) / d) cutoff estimated) =
-      (numerator n a d cutoff estimated : ℝ) / (d ^ n : ℕ) := by
-  classical
-  rw [binomial_real_eq_expectation]
-  simp only [binomialExpectation, numerator, Nat.cast_sum, Finset.sum_div, Nat.cast_pow]
-  apply Finset.sum_congr rfl
-  intro k hk
-  rw [binomialMass_ratPoint n a d k ha hd (by simpa using hk)]
-  by_cases h : rejects n ((a : ℚ) / d) cutoff k estimated <;> simp [rejection, h]
+      (numerator n a d cutoff estimated : ℝ) / (d ^ n : ℕ) :=
+  binomial_real_ratPoint n a d ha hd _
 
 end StatClaim.Modules.OneSampleScore

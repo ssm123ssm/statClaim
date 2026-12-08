@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Semantics.Exact
+public import StatClaim.Methods.Exact
 public import StatClaim.Modules.OneSampleBinomial
 public import StatClaim.Modules.TwoStageBinomial
 public import StatClaim.Modules.FisherComputation
@@ -360,26 +360,6 @@ def stageResult : Checked StageResultInput where
     · rw [found] at decision
       exact ⟨decision.2, level⟩
 
-def Test.checkedResult : Test → ResultData → Checked Unit
-  | .fisher _ design _ alpha, .fisher observed reported low high bound =>
-    fisherResult.atInput ⟨design.model.sizes, alpha, observed, reported, low, high, bound⟩
-  | .exact _ (.margin value thresholds) design _ alpha, .margin observed rejected bound gridded =>
-    let spec := marginResult.atInput (⟨design.model.sizes, alpha, gridded, thresholds⟩, observed, rejected, bound)
-    { spec with check := fun x h => decide (gridded = value) && spec.check x h,
-                sound := fun x h checked => spec.sound x h (Bool.and_eq_true_iff.mp checked).2 }
-  | .exactStudy _ .fisherGroups design _ alpha, .association observed reported =>
-    groupsResult.atInput (design.model, alpha, observed, reported)
-  | .exactStudy _ .fisherMixture design _ alpha, .association observed reported =>
-    mixtureResult.atInput (design.model, alpha, observed, reported)
-  | .exactStudy _ .matched design _ alpha, .matched observed reported =>
-    matchedResult.atInput (design.model, alpha, observed, reported)
-  | .exactStudy _ .incidence design _ alpha, .rate observed share reported =>
-    rateResult.atInput (design.model, alpha, observed, share, reported)
-  | .oneSample _ n reference alpha, .oneSample count critical reported =>
-    oneSampleResult.atInput ⟨n, reference, alpha, count, critical, reported⟩
-  | .twoStage _ sizes rule reference, .twoStage first second continued rejected bound =>
-    stageResult.atInput ⟨sizes, rule, reference, first, second, continued, rejected, bound⟩
-  | _, _ => Checked.unsupported
 
 end
 

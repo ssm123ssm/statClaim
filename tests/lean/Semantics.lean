@@ -16,33 +16,37 @@ namespace MixedEndpoints
 def program : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -66,33 +70,37 @@ the claim is not ready, as Python leaves it open, so soundness does not apply to
 def overallocated : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -106,33 +114,37 @@ example : overallocated.readyAt 0 = false := by decide +kernel
 def unsupported : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .mean_difference_at_least, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, value := some (0 : ℚ) }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -145,33 +157,37 @@ example : ¬ unsupported.Contracts := by decide +kernel
 def tooFew : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨1, 1, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨1, 1, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -184,33 +200,37 @@ example : ¬ tooFew.Contracts := by decide +kernel
 def otherModel : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨121, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -223,33 +243,37 @@ example : ¬ otherModel.Contracts := by decide +kernel
 def typeIOfFamily : StatClaim.Semantics.Program where
   requests := [
   .typeI (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
@@ -263,33 +287,37 @@ example : ¬ typeIOfFamily.Contracts := by decide +kernel
 def adaptive : StatClaim.Semantics.Program where
   requests := [
   .familywise (.bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩]
     ⟨((1 : ℚ) / 20), by norm_num, by norm_num⟩ none),
-  .typeI (.fisher "response"
+  .typeI (.method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .data_dependent }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩)]
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩))]
   declarations := [
-  .fisher "response"
+  .method "response" .fisher
+    (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
   .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }
       ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
   .bonferroni "endpoints"
-    [.fisher "response"
+    [.method "response" .fisher
+      (StatClaim.Methods.Fisher.Data.twoSided
       { model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_proportions, model := { outcome := .binary, sizes := ⟨120, 120, by decide, by decide⟩ } }
-      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩,
+      ⟨((1 : ℚ) / 40), by norm_num, by norm_num⟩),
     .assumed "symptoms" (.cited StatClaim.Generated.Methods.t_test)
       { model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ }, stopping := .fixed }
       { key := .equal_means, model := { outcome := .continuous, sizes := ⟨120, 120, by decide, by decide⟩ } }

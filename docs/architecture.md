@@ -44,16 +44,23 @@ from `src/statclaim/language/registry.py`, not arbitrary Python or `.stat` files
   import only the layers below them (`scripts/check_lean_layers.py`):
   `Foundations/` (distributions, finite p-values, grids and bounds; Mathlib only),
   `Core/` (objects), `Modules/` (the mathematics of each method), `Interface/`,
-  `Generated/` and `Semantics/`.
+  `Generated/`, `Spec/`, `Methods/` and `Semantics/`.
   `StatClaim/Interface/` holds the objects the semantics is stated in: abstract
   two-arm and observational models, tests seen from outside and their level
   premises, and families over joint studies. `StatClaim/Generated/Methods.lean` is
   the cited-method registry in Lean, written by `scripts/update_lean_premises.py`,
   with the cited procedures that combine tests (`composition.CITED_RULES`): Lean has
   one constructor for all of them, `Test.procedure`.
+  `StatClaim/Spec/` holds the program's data, its printed form and the interface a
+  method fills (`Method.lean`). Each test Lean proves is a method with its own file in
+  `StatClaim/Methods/`; `Registry.lean`, written by `scripts/update_lean_methods.py`
+  from `lean_translation/methods.py`, lists them, and the semantics has one
+  constructor for all of them, `Test.method`. Property classes give a method its
+  check from what it proves about its rejection rule (`EqualProportions.lean`,
+  `FixedRate.lean`).
   `StatClaim/Semantics/` defines each program's claims, premises, grades and
-  contracts as functions of the encoded program; exact tests, results, intervals
-  and plans share one interface (`Exact.lean`). `Program.sound` proves the claims
+  contracts as functions of the encoded program, reading each method through the
+  registry. `Program.sound` proves the claims
   after the kernel checks the contracts and hints. `Encode.lean` prints the data as
   a form whose objects list their keys in order, and `Injective.lean` proves that
   two programs in canonical form (`Program.Canonical`, decided in every build) never

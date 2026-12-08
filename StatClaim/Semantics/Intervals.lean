@@ -1,7 +1,6 @@
 module
 
-public import StatClaim.Semantics.Results
-public import StatClaim.Semantics.Contracts
+public import StatClaim.Methods.Results
 
 /-!
 Coverage and checked endpoints of exact confidence intervals.

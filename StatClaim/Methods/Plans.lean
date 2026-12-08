@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Semantics.Intervals
+public import StatClaim.Methods.Results
 public import StatClaim.Modules.AssociationPower
 
 /-!
@@ -18,14 +18,6 @@ namespace StatClaim.Semantics
 open MeasureTheory StatClaim.Modules
 
 noncomputable section
-
-def Checked.require {Input : Type} (checked : Checked Input) (guard : Input → Bool) :
-    Checked Input where
-  Statement := checked.Statement
-  Hint := checked.Hint
-  empty := checked.empty
-  check := fun x h => guard x && checked.check x h
-  sound := fun x h valid => checked.sound x h (Bool.and_eq_true_iff.mp valid).2
 
 def SearchRange.fits (range : SearchRange) (selected : ℕ) : Bool :=
   decide (0 < range.low ∧ range.low ≤ selected ∧ selected ≤ range.high)
@@ -639,59 +631,6 @@ def totalPlan : Checked TotalPlan where
         a.bounded a.positive b.bounded b.positive p.alpha.value.den_pos _ p.alpha.eq_ratio
         _ _ _ valid _ _ w.positive powered⟩
 
-def Test.armPlan (t : Test) (range : Option SearchRange) (p : BinomialPoint)
-    (w e : ProbabilityFraction) (sizes : FixedSampleDesign) : Checked Unit :=
-  let spec (method : ArmMethod) (design : Design) (level : SignificanceLevel) :=
-    let checked := (StatClaim.Semantics.armPlan.atInput ⟨method, sizes, level, p, e, w, range⟩)
-    checked.require (fun _ => range.isSome || decide (sizes = design.model.sizes))
-  match t with
-  | .fisher _ design _ alpha => spec .twoSided design alpha
-  | .exact _ .fisherOneSided design _ alpha => spec .oneSided design alpha
-  | _ => Checked.unsupported
-
-def Test.plan (t : Test) (range : Option SearchRange) (target : PlanningTarget)
-    (selected : PlanSelection) : Checked Unit :=
-  let w := target.power
-  let e := target.error
-  match target.point, selected, t with
-  | .arms p, .arms sizes, t => t.armPlan range p w e sizes
-  | .response rate, .oneSample n critical, .oneSample _ original reference alpha =>
-    let spec := oneSamplePlan.atInput ⟨n, critical, alpha, ⟨reference, rate, e, w⟩, range⟩
-    spec.require (fun _ => range.isSome || decide (n = original))
-  | .response rate, .stages sizes rule, .twoStage _ original originalRule reference =>
-    if range.isSome then Checked.unsupported
-    else
-      -- The declared rule, rather than a selected replacement, defines a feasibility claim.
-      let spec := stagedPlan.atInput ⟨original, originalRule, ⟨reference, rate, e, w⟩⟩
-      spec.require (fun _ => decide (sizes = original ∧ rule = originalRule))
-  | .association _ _ p none, .arms sizes, .exactStudy _ .fisherGroups d _ alpha =>
-    let spec := groupPlan.atInput ⟨sizes, alpha, p, target, range⟩
-    spec.require (fun _ => range.isSome || decide (sizes = d.model.groupSizes))
-  | .association _ _ p (some exposed), .count n, .exactStudy _ .fisherMixture d _ alpha =>
-    let spec := totalPlan.atInput ⟨n, alpha, exposed, p, target, range⟩
-    spec.require (fun _ => range.isSome || decide (d.model.n = some n))
-  | .matched discordant odds share, .count n, .exactStudy _ .matched d _ alpha =>
-    let spec := matchedPlan.atInput ⟨n, alpha, discordant, share, odds, target, range⟩
-    spec.require (fun _ => range.isSome || decide (d.model.pairs = some n))
-  | .rate ratio exposed unexposed events reference rate, .count n, .exactStudy _ .incidence _ _ alpha =>
-    let spec := ratePlan.atInput ⟨n, alpha, ratio, exposed, unexposed, reference, rate, target, range⟩
-    spec.require (fun _ => range.isSome || decide (events = some n))
-  | _, _, _ => Checked.unsupported
-
-def PlanQuery.checked (query : PlanQuery) (target : PlanningTarget)
-    (selection : Option PlanSelection) : Checked Unit :=
-  match query, selection with
-  | .meets t, some chosen => t.plan none target chosen
-  | .search t _ range, some chosen => t.plan (some range) target chosen
-  | .stageSearch reference maxTotal criterion, some (.stages sizes (.threshold interim final)) =>
-    match target.point with
-    | .response rate =>
-      let spec := stagedPlan.atInput ⟨sizes, .threshold interim final,
-        ⟨reference, rate, target.error, target.power⟩⟩
-      spec.require (fun _ => decide (sizes.first + sizes.second ≤ maxTotal) &&
-        (criterion == "optimal" || criterion == "minimax"))
-    | _ => Checked.unsupported
-  | _, _ => Checked.unsupported
 
 end
 

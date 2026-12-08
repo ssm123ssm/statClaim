@@ -1,7 +1,7 @@
 module
 
 public import StatClaim.Semantics.Syntax
-public import Lean.Data.Json
+public import StatClaim.Spec.Form
 
 /-!
 The canonical form of a program's data: the claims of its `verify` requests, as the
@@ -26,186 +26,25 @@ namespace StatClaim.Semantics
 
 open Lean (Json)
 
-/-- A JSON value as the encoder builds it. An object lists its entries in order. -/
-inductive Form where
-  | null
-  | bool (b : Bool)
-  | nat (n : ℕ)
-  | str (s : String)
-  | arr (items : List Form)
-  | obj (fields : List (String × Form))
-
-/-- An object from its entries in order; an entry without a value is left out. -/
-def Form.object (entries : List (String × Option Form)) : Form :=
-  .obj (entries.filterMap fun (key, value) => value.map (key, ·))
-
-/-- A rational as Python's `str(Fraction)` writes it: `-1/10`, `3`, `0`. -/
-def ratString (q : ℚ) : String :=
-  if q.den = 1 then toString q.num else toString q.num ++ "/" ++ toString q.den
-
-def Form.rat (q : ℚ) : Form := .str (ratString q)
-
-def Form.prob (p : ProbabilityFraction) : Form := .rat p.value
-
-def Form.level (a : SignificanceLevel) : Form := .rat a.value
-
-/-- Whether an object's keys increase strictly, as the printer requires. -/
-def keysIncrease : List (String × Form) → Bool
-  | [] | [_] => true
-  | (a, _) :: (b, v) :: rest => decide (a < b) && keysIncrease ((b, v) :: rest)
-
-mutual
-/-- The JSON of a form, or `none` when an object's keys are out of order. -/
-def Form.json? : Form → Option Json
-  | .null => some .null
-  | .bool b => some (.bool b)
-  | .nat n => some (Lean.toJson n)
-  | .str s => some (.str s)
-  | .arr items => (Form.jsonItems? items).map fun js => Json.arr js.toArray
-  | .obj fields =>
-    if keysIncrease fields then (Form.jsonFields? fields).map Json.mkObj else none
-
-def Form.jsonItems? : List Form → Option (List Json)
-  | [] => some []
-  | f :: fs => do
-    let j ← Form.json? f
-    let js ← Form.jsonItems? fs
-    pure (j :: js)
-
-def Form.jsonFields? : List (String × Form) → Option (List (String × Json))
-  | [] => some []
-  | (k, f) :: fs => do
-    let j ← Form.json? f
-    let js ← Form.jsonFields? fs
-    pure ((k, j) :: js)
-end
-
-def Model.form (model : Model) : Form :=
-  .object [("better", model.better.map .str), ("block_size", model.blockSize.map .nat),
-    ("clusters_control", model.clusters.map (.nat ·.1)),
-    ("clusters_treatment", model.clusters.map (.nat ·.2)),
-    ("measurements", model.measurements.map .nat),
-    ("module", some (.str model.outcome.constructor)),
-    ("n_control", some (.nat model.sizes.nControl)),
-    ("n_treatment", some (.nat model.sizes.nTreatment)),
-    ("outcome_name", model.name.map .str), ("population", model.population.map .str),
-    ("randomisation", model.randomisation.map .str),
-    ("strata", if model.strata.isEmpty then none else
-      some (.arr (model.strata.map fun (control, treatment) => .arr [.nat control, .nat treatment])))]
-
-def Study.form (study : Study) : Form :=
-  .object [("cases", study.cases.map .nat), ("clusters", study.clusters.map .nat),
-    ("controls", study.controls.map .nat), ("exposed", study.exposed.map .nat),
-    ("exposure", some (.str study.exposure)),
-    ("exposure_scale", if study.exposureScale = .binary then none else
-      some (.str study.exposureScale.key)),
-    ("n", study.n.map .nat), ("outcome", some (.str study.outcome)),
-    ("outcome_scale", if study.outcomeScale = .binary then none else
-      some (.str study.outcomeScale.key)),
-    ("pairs", study.pairs.map .nat), ("study", some (.str study.design.key)),
-    ("survey", if study.survey = .simple_random then none else some (.str study.survey.key)),
-    ("unexposed", study.unexposed.map .nat)]
-
-def Stopping.form : Stopping → Form
-  | .fixed => .str "fixed"
-  | .data_dependent => .str "data_dependent"
-
-def Design.form (design : Design) : Form :=
-  .object [("model", some design.model.form), ("stopping", some design.stopping.form)]
-
-def StudyDesign.form (design : StudyDesign) : Form :=
-  .object [("model", some design.model.form), ("stopping", some design.stopping.form)]
-
-def StudyNull.form (null : StudyNull) : Form :=
-  .object [("model", some null.model.form), ("predicate", some (.str "no_association"))]
-
-def Null.form (null : Null) : Form :=
-  .object [("model", some null.model.form), ("predicate", some (.str null.key.key)),
-    ("value", null.value.map .rat)]
-
-def scopeForm : Interface.Scope → Form
-  | .finiteSample => .str "finite_sample"
-  | .largeSample => .str "asymptotic"
-
-def Stages.form (s : Stages) : Form :=
-  .object [("module", some (.str "two_stage_binomial")), ("n_stage1", some (.nat s.first)),
-    ("n_stage2", some (.nat s.second))]
-
-def StageRule.form : StageRule → Form
-  | .threshold interim final => .object [("continue_above", some (.nat interim)),
-      ("kind", some (.str "threshold")), ("reject_above", some (.nat final))]
-  | .posterior a b reference interim final => .object [
-      ("continue_at_least", some (.prob interim)), ("kind", some (.str "posterior")),
-      ("prior_a", some (.nat a)), ("prior_b", some (.nat b)), ("reference", some (.prob reference)),
-      ("success_at_least", some (.prob final))]
-
-def oneArmForm (n : ℕ) : Form :=
-  .object [("module", some (.str "one_arm_binomial")), ("n", some (.nat n))]
-
 /-- A cited procedure's constant entries: its method and what names it within the method. -/
 def _root_.StatClaim.Generated.Procedure.entries (rule : Generated.Procedure) : List (String × Option Form) :=
   rule.fields.map fun (key, value) => (key, some (.str value))
 
 mutual
 def Test.form : Test → Form
-  | .fisher _ design null alpha => .object [("alpha", some (.level alpha)),
-      ("design", some design.form), ("null", some null.form), ("test", some (.str "fisher"))]
-  | .exact _ (.proportionZ pooled cutoff) design null alpha => .object [("alpha", some (.level alpha)),
-      ("design", some design.form), ("null", some null.form), ("squared_cutoff", some (.rat cutoff)),
-      ("test", some (.str (ExactKind.proportionZ pooled cutoff).key))]
-  | .exact _ (.unbalancedWald cutoff) design null alpha => .object
-      [("alpha", some (.level alpha)), ("design", some design.form), ("null", some null.form),
-        ("squared_cutoff", some (.rat cutoff)), ("test", some (.str "wald_test"))]
-  | .exact _ (.likelihoodRatio cutoff) design null alpha => .object
-      [("alpha", some (.level alpha)), ("design", some design.form), ("null", some null.form),
-        ("ratio_cutoff", some (.rat cutoff)), ("test", some (.str "likelihood_ratio_test"))]
-  | .exact _ (.pearson corrected cutoff) design null alpha => .object
-      [("alpha", some (.level alpha)), ("correction", some (.str (if corrected then "yates" else "none"))),
-        ("design", some design.form), ("null", some null.form),
-        ("squared_cutoff", some (.rat cutoff)), ("test", some (.str "pearson_test"))]
-  | .exact _ (.farringtonManning _ cutoff) design null alpha => .object
-      [("alpha", some (.level alpha)), ("design", some design.form), ("null", some null.form),
-        ("squared_cutoff", some (.rat cutoff)), ("test", some (.str "farrington_manning"))]
-  | .exact _ kind design null alpha => .object [("alpha", some (.level alpha)),
-      ("alternative", some (.str
-        (match kind with | .fisherOneSided => "greater" | _ => "margin"))),
-      ("design", some design.form), ("null", some null.form), ("test", some (.str "fisher"))]
-  | .exactStudy _ (.matchedAsymptotic cutoff) design null alpha => .object
-      [("alpha", some (.level alpha)), ("design", some design.form), ("null", some null.form),
-        ("squared_cutoff", some (.rat cutoff)), ("test", some (.str "mcnemar_asymptotic"))]
-  | .exactStudy _ kind design null alpha => .object [("alpha", some (.level alpha)),
-      ("design", some design.form), ("null", some null.form), ("test", some (.str kind.key))]
-  | .randomised _ r => .object [("alpha", some (.level r.alpha)),
-      ("design", some r.design.form), ("draws", r.draws.map .nat),
-      ("null", some (.object [("model", some r.nullModel.form),
-        ("predicate", some (.str "no_effect"))])),
-      ("test", some (.str "randomisation"))]
+  | .method _ id d => id.method.form d
   | .member t => Test.form t
-  | .oneSampleWald _ n reference alpha cutoff => .object [("alpha", some (.prob alpha)),
-    ("model", some (oneArmForm n)),
-    ("null_rate", some (.prob reference)), ("squared_cutoff", some (.rat cutoff)),
-    ("test", some (.str "binomial_wald_test"))]
-  | .oneSampleScore _ n reference alpha cutoff => .object [("alpha", some (.prob alpha)),
-    ("model", some (oneArmForm n)),
-    ("null_rate", some (.prob reference)), ("squared_cutoff", some (.rat cutoff)),
-    ("test", some (.str "binomial_score_test"))]
-  | .oneSample _ n reference alpha => .object [("alpha", some (.prob alpha)),
-      ("model", some (oneArmForm n)), ("null_rate", some (.prob reference)),
-      ("test", some (.str "binomial_exact_one_sided"))]
-  | .twoStage _ stages rule reference => .object [("design", some stages.form),
-      ("null_rate", some (.prob reference)), ("rule", some rule.form),
-      ("test", some (.str "two_stage"))]
-  | .assumed _ (.cited method) design null alpha => .object [("alpha", some (.level alpha)),
-      ("design", some design.form), ("null", some null.form), ("test", some (.str method.key))]
-  | .assumed _ (.declared method scope references) design null alpha => .object [
+  | .assumed _ (.cited cited) design null alpha => .object [("alpha", some (.level alpha)),
+      ("design", some design.form), ("null", some null.form), ("test", some (.str cited.key))]
+  | .assumed _ (.declared declared scope references) design null alpha => .object [
       ("alpha", some (.level alpha)), ("design", some design.form),
-      ("method", some (.str method)), ("null", some null.form),
+      ("method", some (.str declared)), ("null", some null.form),
       ("references", some (.arr (references.map .str))), ("scope", some (scopeForm scope)),
       ("test", some (.str "declared_test"))]
-  | .associated _ method design null alpha adjusted => .object [
+  | .associated _ cited design null alpha adjusted => .object [
       ("adjusted_for", if adjusted.isEmpty then none else some (.arr (adjusted.map .str))),
       ("alpha", some (.level alpha)), ("design", some design.form), ("null", some null.form),
-      ("test", some (.str method.key))]
+      ("test", some (.str cited.key))]
   | .bonferroni _ members alpha none => .object [("alpha", some (.level alpha)),
       ("analyses", some (.arr (Test.formMembers members))),
       ("composition", some (.str "conditional")), ("method", some (.str "bonferroni"))]
@@ -359,11 +198,8 @@ def PlanSelection.form : PlanSelection → Form
 
 /-- Whether a search's analysis is about a cohort, whose groups are the exposed. -/
 def Test.isCohort : Test → Bool
-  | .exactStudy _ _ design .. => design.model.design == .cohort
+  | .method _ id d => id.method.cohort d
   | _ => false
-
-def allocationString (ratio : ℕ) : String :=
-  if ratio = 1 then "equal_arms" else "1:" ++ toString ratio
 
 /-- The candidates of a size search: the analysis and the range searched. -/
 def SearchKind.form (kind : SearchKind) (t : Test) (range : SearchRange) : Form :=
@@ -417,20 +253,8 @@ def Request.reported : Request → Option Form
 
 /-- The type of the binding that declares a test. -/
 def Test.binding : Test → String
-  | .fisher .. => "AnalysisIR"
-  | .exact _ (.proportionZ pooled _) .. => if pooled then "ScoreAnalysisIR" else "WaldAnalysisIR"
-  | .exact _ (.farringtonManning ..) .. => "FarringtonManningAnalysisIR"
-  | .exact _ (.pearson ..) .. => "PearsonAnalysisIR"
-  | .exact _ (.likelihoodRatio _) .. => "LikelihoodRatioAnalysisIR"
-  | .exact _ (.unbalancedWald _) .. => "WaldAnalysisIR"
-  | .exact .. => "AnalysisIR"
-  | .exactStudy _ kind .. => kind.binding
-  | .randomised .. => "RandomisationAnalysisIR"
+  | .method _ id _ => id.method.binding
   | .member t => t.binding
-  | .oneSample .. => "OneSampleAnalysisIR"
-  | .oneSampleScore .. => "OneSampleScoreAnalysisIR"
-  | .oneSampleWald .. => "OneSampleWaldAnalysisIR"
-  | .twoStage .. => "TwoStageAnalysisIR"
   | .assumed .. => "CitedAnalysisIR"
   | .associated .. => "CitedAssociationIR"
   | .bonferroni _ _ _ (some _) => "FamilyIR"
@@ -444,8 +268,11 @@ def Test.binding : Test → String
 mutual
 /-- The rejection thresholds of the tests with a margin, each with its test's name. -/
 def Test.thresholds : Test → List Form
-  | .exact name (.margin _ thresholds) .. =>
-    [.object [("name", some (.str name)), ("thresholds", some (.arr (thresholds.map .nat)))]]
+  | .method name id d =>
+    match id.method.thresholds d with
+    | some thresholds =>
+      [.object [("name", some (.str name)), ("thresholds", some (.arr (thresholds.map .nat)))]]
+    | none => []
   | .member t => Test.thresholds t
   | .bonferroni _ members .. | .looks _ members .. | .procedure _ _ members ..
   | .sequence _ members .. => Test.allThresholds members

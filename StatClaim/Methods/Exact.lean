@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Semantics.Syntax
+public import StatClaim.Spec.Contracts
 public import StatClaim.Modules.FisherOneSided
 public import StatClaim.Modules.Fisher
 public import StatClaim.Modules.Association
@@ -31,69 +31,6 @@ set_option autoImplicit false
 namespace StatClaim.Semantics
 
 open MeasureTheory StatClaim.Interface StatClaim.Modules
-
-structure Checked (Input : Type) where
-  Statement : Input → Prop
-  Hint : Type
-  empty : Hint
-  check : Input → Hint → Bool
-  sound : ∀ x h, check x h = true → Statement x
-
-/-- A module's sampling law and test, and the claims it can check about them. -/
-structure ExactModule where
-  Input : Type
-  Parameter : Type
-  Outcome : Type
-  [space : MeasurableSpace Outcome]
-  law : Input → Core.Model Parameter Outcome
-  null : Input → Core.Hypothesis Parameter
-  procedure : Input → TestInterface Outcome
-  level : Input → ℚ
-  typeI : Checked Input
-  bound : ∀ x, typeI.Statement x →
-    ∀ θ, null x θ → ((law x).law θ).real (procedure x).reject ≤ level x
-  Observation : Type
-  Report : Type
-  Point : Type
-  Target : Type
-  Endpoints : Type
-  result : Option (Checked (Input × Observation × Report))
-  interval : Option (Checked (Input × Observation × Endpoints))
-  power : Option (Checked (Input × Point × Target))
-
-attribute [instance] ExactModule.space
-
-/-- An unsupported claim slot cannot be certified. -/
-def Checked.unsupported {Input : Type} : Checked Input where
-  Statement := fun _ => False
-  Hint := PUnit
-  empty := PUnit.unit
-  check := fun _ _ => false
-  sound := fun _ _ h => Bool.noConfusion h
-
-def Checked.established {Input : Type} (statement : Input → Prop)
-    (proved : ∀ x, statement x) : Checked Input where
-  Statement := statement
-  Hint := PUnit
-  empty := PUnit.unit
-  check := fun _ _ => true
-  sound := fun x _ _ => proved x
-
-def Checked.atInput {α : Type} (checked : Checked α) (x : α) : Checked Unit where
-  Statement := fun _ => checked.Statement x
-  Hint := checked.Hint
-  empty := checked.empty
-  check := fun _ h => checked.check x h
-  sound := fun _ => checked.sound x
-
-def Checked.and {Input : Type} (a b : Checked Input) : Checked Input where
-  Statement := fun x => a.Statement x ∧ b.Statement x
-  Hint := a.Hint × b.Hint
-  empty := (a.empty, b.empty)
-  check := fun x h => a.check x h.1 && b.check x h.2
-  sound := fun x h checked =>
-    let parts := Bool.and_eq_true_iff.mp checked
-    ⟨a.sound x h.1 parts.1, b.sound x h.2 parts.2⟩
 
 noncomputable section
 
@@ -141,6 +78,11 @@ def Randomised.typeI : Checked Randomised :=
 def twoSidedAnalysis (x : FixedSampleDesign × SignificanceLevel) :=
   Fisher.analysis x.1 (Core.StudyDesign.fixed (TwoArmBinomial.model x.1)) x.2
 
+def fisherGroupsTypeI : Checked (FixedSampleDesign × SignificanceLevel) :=
+  Checked.established
+    (fun x => ((twoSidedAnalysis x).typeIClaim (Core.Compatibility.fixed _) (x.2.value : ℝ)).statement)
+    (fun x => Fisher.typeI_statement x.1 _ (Core.Compatibility.fixed _) x.2)
+
 def fisherGroupsModule : ExactModule where
   Input := FixedSampleDesign × SignificanceLevel
   Parameter := TwoArmBinomial.Parameters
@@ -150,9 +92,7 @@ def fisherGroupsModule : ExactModule where
   procedure := fun x =>
     ⟨(twoSidedAnalysis x).procedure.rejectionEvent, (twoSidedAnalysis x).procedure.rejection_measurable⟩
   level := fun x => x.2.value
-  typeI := Checked.established
-    (fun x => ((twoSidedAnalysis x).typeIClaim (Core.Compatibility.fixed _) (x.2.value : ℝ)).statement)
-    (fun x => Fisher.typeI_statement x.1 _ (Core.Compatibility.fixed _) x.2)
+  typeI := fisherGroupsTypeI
   bound := fun _ h => h
   Observation := ObservedCounts
   Report := ReportedResult
@@ -175,6 +115,12 @@ def modelOfLaw {Θ Ω : Type} [MeasurableSpace Ω] (law : Θ → Measure Ω)
 
 abbrev StudyLevel := ℕ × SignificanceLevel
 
+def mixtureTypeI : Checked (StudyLevel) :=
+  Checked.established
+    (fun x => ∀ q p, (Association.mixtureLaw x.1 q p).real
+      (Association.mixtureRejection x.1 x.2.value) ≤ (x.2.value : ℝ))
+    (fun x q p => Association.mixture_typeI_le_alpha x.1 q p x.2.value x.2.nonnegative)
+
 def mixtureModule : ExactModule where
   Input := StudyLevel
   Parameter := unitInterval × unitInterval × unitInterval
@@ -186,10 +132,7 @@ def mixtureModule : ExactModule where
   procedure := fun x => ⟨Association.mixtureRejection x.1 x.2.value,
     (Set.to_countable _).measurableSet⟩
   level := fun x => x.2.value
-  typeI := Checked.established
-    (fun x => ∀ q p, (Association.mixtureLaw x.1 q p).real
-      (Association.mixtureRejection x.1 x.2.value) ≤ (x.2.value : ℝ))
-    (fun x q p => Association.mixture_typeI_le_alpha x.1 q p x.2.value x.2.nonnegative)
+  typeI := mixtureTypeI
   bound := by
     intro x h θ null
     obtain ⟨q, pc, pt⟩ := θ
@@ -206,6 +149,12 @@ def mixtureModule : ExactModule where
   interval := none
   power := none
 
+def matchedTypeI : Checked (StudyLevel) :=
+  Checked.established
+    (fun x => ∀ δ, (Matched.pairsLaw x.1 δ Matched.half).real
+      (Matched.pairsRejection x.1 x.2.value) ≤ (x.2.value : ℝ))
+    (fun x δ => Matched.typeI x.1 δ x.2.value (by exact_mod_cast x.2.nonnegative))
+
 def matchedModule : ExactModule where
   Input := StudyLevel
   Parameter := unitInterval × unitInterval
@@ -215,10 +164,7 @@ def matchedModule : ExactModule where
   null := fun _ θ => θ.2 = Matched.half
   procedure := fun x => ⟨Matched.pairsRejection x.1 x.2.value, (Set.to_countable _).measurableSet⟩
   level := fun x => x.2.value
-  typeI := Checked.established
-    (fun x => ∀ δ, (Matched.pairsLaw x.1 δ Matched.half).real
-      (Matched.pairsRejection x.1 x.2.value) ≤ (x.2.value : ℝ))
-    (fun x δ => Matched.typeI x.1 δ x.2.value (by exact_mod_cast x.2.nonnegative))
+  typeI := matchedTypeI
   bound := by
     intro x h θ null
     change θ.2 = Matched.half at null
@@ -243,6 +189,12 @@ instance : MeasurableSpace RateRecord := ⊤
 def rateRejection (level : SignificanceLevel) : Set RateRecord :=
   {r | r.counts ∈ Incidence.given (fun n => Incidence.rejectionAt r.share n level.value)}
 
+def incidenceTypeI : Checked (SignificanceLevel) :=
+  Checked.established
+    (fun x => ∀ total share, (Incidence.ratesLaw total share).real
+      (Incidence.given (fun n => Incidence.rejectionAt share n x.value)) ≤ (x.value : ℝ))
+    (fun x total share => Incidence.typeI total share x.value (by exact_mod_cast x.nonnegative))
+
 /-- The test conditions on the known exposure share. Include it in the record so
 the rejection event can be read from the record alone. -/
 def incidenceModule : ExactModule where
@@ -256,10 +208,7 @@ def incidenceModule : ExactModule where
   null := fun _ θ => θ.2.1 = θ.2.2
   procedure := fun x => ⟨rateRejection x, trivial⟩
   level := SignificanceLevel.value
-  typeI := Checked.established
-    (fun x => ∀ total share, (Incidence.ratesLaw total share).real
-      (Incidence.given (fun n => Incidence.rejectionAt share n x.value)) ≤ (x.value : ℝ))
-    (fun x total share => Incidence.typeI total share x.value (by exact_mod_cast x.nonnegative))
+  typeI := incidenceTypeI
   bound := by
     intro x h θ null
     obtain ⟨total, share, alternative⟩ := θ
@@ -348,26 +297,6 @@ def moduleSpec : ExactModule where
   power := none
 
 end AsymptoticMcNemar
-
-def ExactStudyKind.moduleSpec : ExactStudyKind → ExactModule
-  | .fisherGroups => fisherGroupsModule
-  | .fisherMixture => mixtureModule
-  | .matched => matchedModule
-  | .matchedAsymptotic _ => AsymptoticMcNemar.moduleSpec
-  | .incidence => incidenceModule
-
-def ExactStudyKind.input (kind : ExactStudyKind) (study : Study) (alpha : SignificanceLevel) :
-    kind.moduleSpec.Input :=
-  match kind with
-  | .fisherGroups => (study.groupSizes, alpha)
-  | .fisherMixture => (study.n.getD 0, alpha)
-  | .matched => (study.pairs.getD 0, alpha)
-  | .matchedAsymptotic cutoff => ⟨study.pairs.getD 0, alpha, cutoff⟩
-  | .incidence => alpha
-
-theorem ExactStudyKind.input_level (kind : ExactStudyKind) (study : Study)
-    (alpha : SignificanceLevel) : kind.moduleSpec.level (kind.input study alpha) = alpha.value := by
-  cases kind <;> rfl
 
 namespace OneSided
 
@@ -727,176 +656,6 @@ def moduleSpec : ExactModule where
 
 end FarringtonManningExact
 
-namespace OneSampleScoreExact
-
-open Modules.OneSampleScore
-
-structure Input where
-  n : ℕ
-  reference : ProbabilityFraction
-  alpha : ProbabilityFraction
-  cutoff : ℚ
-  estimated : Bool
-
-def risk (x : Input) : ℚ :=
-  (numerator x.n x.reference.num x.reference.den x.cutoff x.estimated : ℚ) / x.reference.den ^ x.n
-
-theorem risk_eq (x : Input) :
-    (risk x : ℝ) =
-      (ProbabilityTheory.binomial x.n
-        (ratPoint x.reference.num x.reference.den x.reference.bounded x.reference.positive)).real
-          (rejection x.n x.reference.value x.cutoff x.estimated) := by
-  simpa [risk, ProbabilityFraction.value] using
-    (probability x.n x.reference.num x.reference.den x.cutoff
-      x.reference.bounded x.reference.positive x.estimated).symm
-
-def typeI : Checked Input where
-  Statement := fun x =>
-    (ProbabilityTheory.binomial x.n
-      (ratPoint x.reference.num x.reference.den x.reference.bounded x.reference.positive)).real
-        (rejection x.n x.reference.value x.cutoff x.estimated) ≤ (x.alpha.value : ℝ)
-  Hint := PUnit
-  empty := PUnit.unit
-  check := fun x _ => decide (risk x ≤ x.alpha.value)
-  sound := by
-    intro x _ checked
-    rw [← risk_eq]
-    exact (Rat.cast_le (K := ℝ)).mpr (of_decide_eq_true checked)
-
-def checkCounterexample (x : Input) (rate reported : ℚ) : Bool :=
-  decide (rate = x.reference.value ∧ reported = risk x ∧ x.alpha.value < reported)
-
-theorem counterexample (x : Input) (rate reported : ℚ)
-    (valid : checkCounterexample x rate reported = true) : ¬ typeI.Statement x := by
-  obtain ⟨_, eq, above⟩ := of_decide_eq_true valid
-  change ¬ (_ ≤ (x.alpha.value : ℝ))
-  rw [← risk_eq]
-  exact not_le_of_gt ((Rat.cast_lt (K := ℝ)).mpr (eq ▸ above))
-
-end OneSampleScoreExact
-
-namespace BinomialPolynomialExact
-
-inductive Rule where
-  | pearson (corrected : Bool)
-  | likelihoodRatio
-  | unpooledWald
-
-structure Input where
-  sizes : FixedSampleDesign
-  alpha : SignificanceLevel
-  cutoff : ℚ
-  rule : Rule
-
-def Input.degree (x : Input) : ℕ := x.sizes.nControl + x.sizes.nTreatment
-
-def Input.rejects (x : Input) : ℕ → ℕ → Prop :=
-  let nc := x.sizes.nControl
-  let nt := x.sizes.nTreatment
-  let a := x.cutoff.num.toNat
-  let b := x.cutoff.den
-  match x.rule with
-  | .pearson corrected => Modules.Pearson.rejects nc nt a b corrected
-  | .likelihoodRatio => Modules.LikelihoodRatio.rejects nc nt a b
-  | .unpooledWald => Modules.UnpooledWald.rejects nc nt a b
-
-instance (x : Input) : DecidableRel x.rejects := by
-  intro k l
-  cases x with
-  | mk sizes alpha cutoff rule =>
-    cases rule <;> unfold Input.rejects <;> infer_instance
-
-def Input.weight (x : Input) : ℕ → ℕ :=
-  BinomialPolynomial.weight x.sizes.nControl x.sizes.nTreatment x.rejects
-
-def Input.coefficients (x : Input) : List ℕ :=
-  PolynomialBound.weights x.degree x.weight
-
-def region (x : Input) : Set TwoArmBinomial.Counts :=
-  BinomialPolynomial.region x.rejects
-
-def typeI : Checked Input where
-  Statement := fun x => ∀ θ, TwoArmBinomial.equalProportions θ →
-    ((TwoArmBinomial.model x.sizes).law θ).real (region x) ≤ (x.alpha.value : ℝ)
-  Hint := List ℕ
-  empty := []
-  check := fun x h =>
-    PolynomialBound.check x.degree 1 x.coefficients x.alpha.value.num.toNat x.alpha.value.den h
-  sound := by
-    intro x h ok θ null
-    rw [TwoArmBinomial.law_under_null _ _ null]
-    change (productBinomial x.sizes.nControl x.sizes.nTreatment θ.1 θ.1).real
-      (region x) ≤ _
-    rw [region, BinomialPolynomial.probability]
-    have cap := PolynomialBound.le_of_check _ 1 _ _ _ h (by decide) x.alpha.value.den_pos ok θ.1
-    have level := congrArg (fun q : ℚ => (q : ℝ)) (OneSided.level_eq (x.sizes, x.alpha))
-    simp only [OneSided.levelNum, Rat.cast_div, Rat.cast_natCast] at level
-    exact cap.trans level.ge
-
-def checkCounterexample (x : Input) (rate reported : ℚ) : Bool :=
-  decide (0 ≤ rate ∧ rate ≤ 1 ∧
-    reported = PolynomialBound.pointProbability x.degree 1 x.coefficients rate ∧
-    x.alpha.value < reported)
-
-theorem counterexample (x : Input) (rate reported : ℚ)
-    (checked : checkCounterexample x rate reported = true) : ¬ typeI.Statement x := by
-  obtain ⟨lower, upper, exactRisk, above⟩ := of_decide_eq_true checked
-  obtain ⟨p, _, risk⟩ := PolynomialBound.pointProbability_eq x.degree 1 x.weight
-    rate lower upper
-  intro claim
-  have equal : TwoArmBinomial.equalProportions (p, p) := rfl
-  have bound := claim (p, p) equal
-  rw [TwoArmBinomial.law_under_null _ _ equal] at bound
-  change (productBinomial x.sizes.nControl x.sizes.nTreatment p p).real
-    (region x) ≤ _ at bound
-  rw [region, BinomialPolynomial.probability] at bound
-  change PolynomialBound.value x.degree 1 x.weight p ≤ _ at bound
-  change _ = (PolynomialBound.pointProbability x.degree 1 x.coefficients rate : ℝ) at risk
-  rw [risk, ← exactRisk] at bound
-  exact (not_le_of_gt (show (x.alpha.value : ℝ) < (reported : ℝ) by exact_mod_cast above)) bound
-
-def moduleSpec : ExactModule where
-  Input := Input
-  Parameter := TwoArmBinomial.Parameters
-  Outcome := TwoArmBinomial.Counts
-  law := fun x => TwoArmBinomial.model x.sizes
-  null := fun _ => TwoArmBinomial.equalProportions
-  procedure := fun x => ⟨region x, .of_discrete⟩
-  level := fun x => x.alpha.value
-  typeI := typeI
-  bound := fun _ h => h
-  Observation := ObservedCounts
-  Report := ReportedResult
-  Point := BinomialPoint
-  Target := ProbabilityFraction
-  Endpoints := PUnit
-  result := none
-  interval := none
-  power := none
-
-end BinomialPolynomialExact
-
-def ExactKind.moduleSpec : ExactKind → ExactModule
-  | .fisherOneSided => OneSided.moduleSpec
-  | .margin .. => Margin.moduleSpec
-  | .proportionZ pooled _ => ProportionZExact.moduleSpec pooled
-  | .farringtonManning .. => FarringtonManningExact.moduleSpec
-  | .pearson .. | .likelihoodRatio _ | .unbalancedWald _ => BinomialPolynomialExact.moduleSpec
-
-def ExactKind.input (kind : ExactKind) (sizes : FixedSampleDesign) (alpha : SignificanceLevel) :
-    kind.moduleSpec.Input :=
-  match kind with
-  | .fisherOneSided => (sizes, alpha)
-  | .margin value thresholds => ⟨sizes, alpha, value, thresholds⟩
-  | .proportionZ _ cutoff => ⟨sizes, alpha, cutoff⟩
-  | .farringtonManning value cutoff => ⟨sizes, alpha, value, cutoff⟩
-  | .pearson corrected cutoff => ⟨sizes, alpha, cutoff, .pearson corrected⟩
-  | .likelihoodRatio cutoff => ⟨sizes, alpha, cutoff, .likelihoodRatio⟩
-  | .unbalancedWald cutoff => ⟨sizes, alpha, cutoff, .unpooledWald⟩
-
-theorem ExactKind.input_level (kind : ExactKind) (sizes : FixedSampleDesign)
-    (alpha : SignificanceLevel) : kind.moduleSpec.level (kind.input sizes alpha) = alpha.value := by
-  cases kind <;> rfl
 
 end
 

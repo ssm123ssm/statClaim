@@ -85,200 +85,53 @@ theorem Program.refuted (p : Program) (r : ℕ)
     rw [fixed] at holds
     exact holds
 
-def Program.checkProportionZCounterexample (program : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match program.requests[r]? with
-  | some (.typeI (.exact _ (.proportionZ pooled cutoff) design _ alpha)) =>
-    let sizes := design.model.sizes
-    decide (design.stopping = .fixed ∧ sizes.nTreatment = sizes.nControl) &&
-      Modules.Wald.checkCounterexample sizes.nControl cutoff.num.toNat cutoff.den
-        alpha.value rate reported (Modules.Wald.varianceAdjustment pooled cutoff.num.toNat)
-  | _ => false
+/-- What refutes a request: for a Type I claim about a test of a method, the method's
+witness. -/
+def Request.Witness : Request → Type
+  | .typeI (.method _ id _) => id.method.Witness
+  | _ => PUnit
 
-/-- A checked rational witness refutes the Type I claim of a fixed proportion test. -/
-theorem Program.proportionZ_refuted (program : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : program.checkProportionZCounterexample r rate reported = true) :
-    ¬ program.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (program.satisfiable r)
-  unfold Program.checkProportionZCounterexample at valid
-  split at valid
-  next name pooled cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    obtain ⟨stopping, balanced⟩ := of_decide_eq_true compatible
-    obtain ⟨θ, equal, _, exactRate, excess⟩ := Modules.Wald.exact_at_of_check
-      design.model.sizes balanced cutoff.num.toNat cutoff.den cutoff.den_pos
-      alpha.value rate reported (Modules.Wald.varianceAdjustment pooled cutoff.num.toNat) checked
+def Request.refutes : (q : Request) → q.Witness → Bool
+  | .typeI (.method _ id d), w => id.method.fixed d && id.method.refute d w
+  | _, _ => false
+
+def Program.Witness (p : Program) (r : ℕ) : Type :=
+  p.requests[r]?.elim PUnit Request.Witness
+
+def Request.refutesOf : (entry : Option Request) → entry.elim PUnit Request.Witness → Bool
+  | some q => q.refutes
+  | none => fun _ => false
+
+def Program.refutes (p : Program) (r : ℕ) : p.Witness r → Bool :=
+  Request.refutesOf p.requests[r]?
+
+/-- A checked witness refutes the Type I claim of a test on a fixed design: the claim is
+false, and its premises can all hold. -/
+theorem Program.refuted_by (p : Program) (r : ℕ) (w : p.Witness r)
+    (valid : p.refutes r w = true) : ¬ p.Claim r := by
+  have refuted (entry : Option Request) (found : p.requests[r]? = entry)
+      (w : entry.elim PUnit Request.Witness) (ok : Request.refutesOf entry w = true) :
+      ¬ p.Claim r := by
+    intro claim
+    have holds := claim Instance.trivial (p.satisfiable r)
     unfold Program.claimAt at holds
     rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactKind.moduleSpec, ExactKind.input,
-      ProportionZExact.moduleSpec, ProportionZExact.typeI, ProportionZExact.region] at holds
-    exact (not_le_of_gt (exactRate ▸ excess)) (holds θ equal)
-  next => contradiction
-
-theorem Program.wald_refuted (program : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : program.checkProportionZCounterexample r rate reported = true) : ¬ program.Claim r :=
-  program.proportionZ_refuted r rate reported valid
-
-def Program.checkMcNemarCounterexample (program : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match program.requests[r]? with
-  | some (.typeI (.exactStudy _ (.matchedAsymptotic cutoff) design _ alpha)) =>
-    decide (design.stopping = .fixed) &&
-      AsymptoticMcNemar.checkCounterexample ⟨design.model.pairs.getD 0, alpha, cutoff⟩ rate reported
-  | _ => false
-
-theorem Program.mcnemarAsymptotic_refuted (program : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : program.checkMcNemarCounterexample r rate reported = true) : ¬ program.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (program.satisfiable r)
-  unfold Program.checkMcNemarCounterexample at valid
-  split at valid
-  next name cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    have stopping := of_decide_eq_true compatible
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactStudyKind.moduleSpec, ExactStudyKind.input,
-      AsymptoticMcNemar.moduleSpec] at holds
-    exact AsymptoticMcNemar.counterexample _ rate reported checked holds
-  next => contradiction
-
-def Program.checkFarringtonManningCounterexample (program : Program) (r : ℕ)
-    (rate reported : ℚ) (h : Modules.FarringtonManning.RegionHint) : Bool :=
-  match program.requests[r]? with
-  | some (.typeI (.exact _ (.farringtonManning margin cutoff) design _ alpha)) =>
-    decide (design.stopping = .fixed) &&
-      FarringtonManningExact.checkCounterexample ⟨design.model.sizes, alpha, margin, cutoff⟩
-        h rate reported
-  | _ => false
-
-theorem Program.farringtonManning_refuted (program : Program) (r : ℕ) (rate reported : ℚ)
-    (h : Modules.FarringtonManning.RegionHint)
-    (valid : program.checkFarringtonManningCounterexample r rate reported h = true) :
-    ¬ program.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (program.satisfiable r)
-  unfold Program.checkFarringtonManningCounterexample at valid
-  split at valid
-  next name margin cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    have stopping := of_decide_eq_true compatible
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactKind.moduleSpec, ExactKind.input,
-      FarringtonManningExact.moduleSpec] at holds
-    exact FarringtonManningExact.counterexample _ h rate reported checked holds
-  next => contradiction
-
-def Program.checkOneSampleScoreCounterexample (p : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match p.requests[r]? with
-  | some (.typeI (.oneSampleScore _ n reference alpha cutoff)) =>
-    OneSampleScoreExact.checkCounterexample ⟨n, reference, alpha, cutoff, false⟩ rate reported
-  | _ => false
-
-theorem Program.oneSampleScore_refuted (p : Program) (r : ℕ) (rate reported : ℚ)
-    (checked : p.checkOneSampleScoreCounterexample r rate reported = true) : ¬ p.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (p.satisfiable r)
-  unfold Program.checkOneSampleScoreCounterexample at checked
-  split at checked
-  next name n reference alpha cutoff found =>
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    exact OneSampleScoreExact.counterexample ⟨n, reference, alpha, cutoff, false⟩ rate reported checked holds
-  next => contradiction
-
-def Program.checkOneSampleWaldCounterexample (p : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match p.requests[r]? with
-  | some (.typeI (.oneSampleWald _ n reference alpha cutoff)) =>
-    OneSampleScoreExact.checkCounterexample ⟨n, reference, alpha, cutoff, true⟩ rate reported
-  | _ => false
-
-theorem Program.oneSampleWald_refuted (p : Program) (r : ℕ) (rate reported : ℚ)
-    (checked : p.checkOneSampleWaldCounterexample r rate reported = true) : ¬ p.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (p.satisfiable r)
-  unfold Program.checkOneSampleWaldCounterexample at checked
-  split at checked
-  next name n reference alpha cutoff found =>
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    exact OneSampleScoreExact.counterexample ⟨n, reference, alpha, cutoff, true⟩ rate reported checked holds
-  next => contradiction
-
-def Program.checkPearsonCounterexample (p : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match p.requests[r]? with
-  | some (.typeI (.exact _ (.pearson corrected cutoff) design _ alpha)) =>
-    decide (design.stopping = .fixed) &&
-      BinomialPolynomialExact.checkCounterexample ⟨design.model.sizes, alpha, cutoff, .pearson corrected⟩ rate reported
-  | _ => false
-
-theorem Program.pearson_refuted (p : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : p.checkPearsonCounterexample r rate reported = true) : ¬ p.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (p.satisfiable r)
-  unfold Program.checkPearsonCounterexample at valid
-  split at valid
-  next name corrected cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    have stopping := of_decide_eq_true compatible
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactKind.moduleSpec, ExactKind.input,
-      BinomialPolynomialExact.moduleSpec] at holds
-    exact BinomialPolynomialExact.counterexample _ rate reported checked holds
-  next => contradiction
-
-def Program.checkLikelihoodRatioCounterexample (p : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match p.requests[r]? with
-  | some (.typeI (.exact _ (.likelihoodRatio cutoff) design _ alpha)) =>
-    decide (design.stopping = .fixed) &&
-      BinomialPolynomialExact.checkCounterexample ⟨design.model.sizes, alpha, cutoff, .likelihoodRatio⟩ rate reported
-  | _ => false
-
-theorem Program.likelihoodRatio_refuted (p : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : p.checkLikelihoodRatioCounterexample r rate reported = true) : ¬ p.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (p.satisfiable r)
-  unfold Program.checkLikelihoodRatioCounterexample at valid
-  split at valid
-  next name cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    have stopping := of_decide_eq_true compatible
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactKind.moduleSpec, ExactKind.input,
-      BinomialPolynomialExact.moduleSpec] at holds
-    exact BinomialPolynomialExact.counterexample _ rate reported checked holds
-  next => contradiction
-
-def Program.checkUnbalancedWaldCounterexample (p : Program) (r : ℕ) (rate reported : ℚ) : Bool :=
-  match p.requests[r]? with
-  | some (.typeI (.exact _ (.unbalancedWald cutoff) design _ alpha)) =>
-    decide (design.stopping = .fixed) &&
-      BinomialPolynomialExact.checkCounterexample ⟨design.model.sizes, alpha, cutoff, .unpooledWald⟩ rate reported
-  | _ => false
-
-theorem Program.unbalancedWald_refuted (p : Program) (r : ℕ) (rate reported : ℚ)
-    (valid : p.checkUnbalancedWaldCounterexample r rate reported = true) : ¬ p.Claim r := by
-  intro claim
-  have holds := claim Instance.trivial (p.satisfiable r)
-  unfold Program.checkUnbalancedWaldCounterexample at valid
-  split at valid
-  next name cutoff design null alpha found =>
-    obtain ⟨compatible, checked⟩ := Bool.and_eq_true_iff.mp valid
-    have stopping := of_decide_eq_true compatible
-    unfold Program.claimAt at holds
-    rw [found] at holds
-    simp only [Request.Holds, Request.fixed, Request.test, Option.all_some, Test.fixed,
-      stopping, beq_self_eq_true, Test.typeI, ExactKind.moduleSpec, ExactKind.input,
-      BinomialPolynomialExact.moduleSpec] at holds
-    exact BinomialPolynomialExact.counterexample _ rate reported checked holds
-  next => contradiction
+    cases entry with
+    | none => cases ok
+    | some q =>
+      cases q with
+      | typeI t =>
+        cases t with
+        | method name id d =>
+          obtain ⟨fixed, refutes⟩ := Bool.and_eq_true_iff.mp ok
+          have stops : (Request.typeI (.method name id d)).fixed = true := fixed
+          change Request.Holds _ (.typeI (.method name id d)) at holds
+          unfold Request.Holds at holds
+          rw [stops] at holds
+          exact id.method.refute_sound d w fixed refutes holds
+        | _ => cases ok
+      | _ => cases ok
+  exact refuted _ rfl w valid
 
 end
 

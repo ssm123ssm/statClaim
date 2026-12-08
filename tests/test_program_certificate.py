@@ -53,7 +53,7 @@ def test_a_covered_program_is_its_data_and_the_soundness_theorem():
 
 def test_a_randomisation_test_uses_the_same_soundness_theorem():
     proof = _proof_for_payload(PROGRAM_KIND, inputs(CLUSTERS))
-    assert '.randomised "permuted"' in proof
+    assert '.method "permuted" .randomisation' in proof
     for name in ("contracts", "claim_0", "claim_1"):
         assert f"``StatClaimProgram.{name}" in proof
 

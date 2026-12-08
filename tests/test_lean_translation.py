@@ -68,6 +68,26 @@ def test_generated_method_premises_are_current():
     )
 
 
+def test_generated_method_registry_is_current():
+    """StatClaim/Methods/Registry.lean is the registry of Lean methods, regenerated."""
+    path = ROOT / "scripts/update_lean_methods.py"
+    spec = importlib.util.spec_from_file_location("update_lean_methods", path)
+    generator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(generator)
+    assert (ROOT / "StatClaim/Methods/Registry.lean").read_text() == generator.render(), (
+        "Run uv run python scripts/update_lean_methods.py."
+    )
+
+
+def test_every_lean_method_has_a_file():
+    from statclaim.lean_translation.methods import LEAN_METHODS
+
+    keys = [method.key for method in LEAN_METHODS]
+    assert len(keys) == len(set(keys))
+    for method in LEAN_METHODS:
+        assert (ROOT / f"StatClaim/Methods/{method.module}.lean").is_file(), method.key
+
+
 def test_every_python_rejection_has_an_expected_lean_outcome():
     from statclaim.lean_translation.rejection import OUTCOMES
 

@@ -56,6 +56,7 @@ lean-check:
 	lake build
 	uv run --locked python scripts/check_lean_sources.py
 	uv run --locked python scripts/check_lean_layers.py
+	uv run --locked python scripts/update_lean_methods.py --check
 	lake env lean scripts/audit_axioms.lean
 	lake env lean tests/lean/FisherExamples.lean
 	lake env lean tests/lean/CoreObjects.lean

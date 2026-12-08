@@ -1,10 +1,10 @@
 module
 
-public import StatClaim.Semantics.Plans
+public import StatClaim.Semantics.Intervals
+public import StatClaim.Semantics.Syntax
 public import StatClaim.Interface.Outcomes
 public import StatClaim.Interface.Premises
 public import StatClaim.Interface.Families
-public import StatClaim.Modules.Fisher
 public import Mathlib.Data.Fin.VecNotation
 public import Mathlib.Algebra.BigOperators.Fin
 
@@ -44,39 +44,6 @@ structure ConditionalMember where
   law : AbstractModel
   null : Core.Hypothesis law.Parameter
   procedure : TestInterface law.Outcome
-
-/-- A model as its tests see it: its law, and how it reads a null. -/
-structure View where
-  Parameter : Type
-  Outcome : Type
-  [space : MeasurableSpace Outcome]
-  base : Core.Model Parameter Outcome
-  /-- The parameters at which a null holds. A null form the model has no reading for is
-  read as `True`, the strongest claim; the contracts refuse such programs. -/
-  null : Null → Core.Hypothesis Parameter
-
-attribute [instance] View.space
-
-def ExactModule.view (spec : ExactModule) (x : spec.Input) : View where
-  Parameter := spec.Parameter
-  Outcome := spec.Outcome
-  base := spec.law x
-  null := fun _ => spec.null x
-
-def binomialNull (null : Null) : Core.Hypothesis Modules.TwoArmBinomial.Parameters :=
-  match null.key with
-  | .equal_proportions => Modules.TwoArmBinomial.equalProportions
-  | .proportion_difference => Modules.TwoArmBinomial.proportionDifference (null.value.getD 0)
-  | .proportion_difference_at_most =>
-    Modules.TwoArmBinomial.proportionDifferenceAtMost (null.value.getD 0)
-  | _ => fun _ => True
-
-/-- The binomial model Lean defines, at the given arm sizes. -/
-def binomialView (sizes : FixedSampleDesign) : View :=
-  { Parameter := Modules.TwoArmBinomial.Parameters
-    Outcome := Modules.TwoArmBinomial.Counts
-    base := Modules.TwoArmBinomial.model sizes
-    null := binomialNull }
 
 /-- A model whose law the instance gives: a null is a statement about its effect. -/
 def AbstractModel.view (model : AbstractModel) : View :=
@@ -130,17 +97,15 @@ def Null.denote (laws : Model → AbstractModel) (null : Null) (model : Model) :
     Core.Hypothesis (model.view laws).Parameter :=
   (model.view laws).null null
 
-/-- The two-sided Fisher test on a fixed design, as its module defines it. -/
-def fisherAnalysis (sizes : FixedSampleDesign) (alpha : SignificanceLevel) :=
-  Modules.Fisher.analysis sizes (Core.StudyDesign.fixed (Modules.TwoArmBinomial.model sizes)) alpha
+/-- The model a method's test reads as a member of a combination, if it can be one. -/
+def Member.leavesOf {M : Method} : Option (Member M) → M.Data → List View
+  | some m, d => [m.view d]
+  | none, _ => []
 
 mutual
 /-- The models of a test's single tests, in order. -/
 def Test.leaves (i : Instance) : Test → List View
-  | .fisher _ design _ _ => [binomialView design.model.sizes]
-  | .exact _ kind design _ alpha => [kind.moduleSpec.view (kind.input design.model.sizes alpha)]
-  | .exactStudy _ kind design _ alpha => [kind.moduleSpec.view (kind.input design.model alpha)]
-  | .randomised .. | .oneSample .. | .oneSampleScore .. | .oneSampleWald .. | .twoStage .. => []
+  | .method _ id d => Member.leavesOf id.member d
   | .member t => [(i.member t.name).law.view]
   | .assumed _ _ design _ _ => [design.model.view i.laws]
   | .associated _ _ design _ _ _ => [(i.studies design.model).view]
@@ -167,6 +132,17 @@ structure Outside (Θ Ω : Type) [MeasurableSpace Ω] where
   reject : Set Ω
   slack : ℝ
 
+/-- A method's test as one member of a combination, read off a joint study. A test that
+cannot be one is never under its null. -/
+def Member.outsideOf {M : Method} {Θ Ω : Type} [MeasurableSpace Ω] :
+    (member : Option (Member M)) → (d : M.Data) → Views Θ Ω (Member.leavesOf member d) →
+      Outside Θ Ω
+  | some m, d, ws =>
+    { null := fun θ => m.null d (ws.1.parameter θ)
+      reject := ws.1.outcome ⁻¹' m.reject d
+      slack := 0 }
+  | none, _, _ => ⟨fun _ => False, ∅, 0⟩
+
 /-- The members of a combination, read off a joint study: one vector for each part. -/
 structure Members (Θ Ω : Type) [MeasurableSpace Ω] (n : ℕ) where
   nulls : Fin n → Θ → Prop
@@ -176,22 +152,7 @@ structure Members (Θ Ω : Type) [MeasurableSpace Ω] (n : ℕ) where
 mutual
 def Test.outside (i : Instance) {Θ Ω : Type} [MeasurableSpace Ω]
     (σ : JointStudy Θ Ω) : (t : Test) → Views Θ Ω (t.leaves i) → Outside Θ Ω
-  | .fisher _ design _ alpha, ws =>
-    { null := fun θ => (fisherAnalysis design.model.sizes alpha).hypothesis (ws.1.parameter θ)
-      reject :=
-        ws.1.outcome ⁻¹' (fisherAnalysis design.model.sizes alpha).procedure.rejectionEvent
-      slack := 0 }
-  | .exact _ kind design _ alpha, ws =>
-    let x := kind.input design.model.sizes alpha
-    { null := fun θ => kind.moduleSpec.null x (ws.1.parameter θ)
-      reject := ws.1.outcome ⁻¹' (kind.moduleSpec.procedure x).reject
-      slack := 0 }
-  | .exactStudy _ kind design _ alpha, ws =>
-    let x := kind.input design.model alpha
-    { null := fun θ => kind.moduleSpec.null x (ws.1.parameter θ)
-      reject := ws.1.outcome ⁻¹' (kind.moduleSpec.procedure x).reject
-      slack := 0 }
-  | .randomised .., _ | .oneSample .., _ | .oneSampleScore .., _ | .oneSampleWald .., _ | .twoStage .., _ => ⟨fun _ => False, ∅, 0⟩
+  | .method _ id d, ws => Member.outsideOf id.member d ws
   | .member t, ws =>
     { null := fun θ => (i.member t.name).null (ws.1.parameter θ)
       reject := ws.1.outcome ⁻¹' (i.member t.name).procedure.reject
@@ -288,28 +249,17 @@ looks is under its null at every look and rejects at some look: its claim is the
 bound over the looks. A cited test
 with a large-sample guarantee carries its slack. -/
 def Test.typeI (i : Instance) : Test → Prop
-  | .fisher _ design _ alpha =>
-    ((fisherAnalysis design.model.sizes alpha).typeIClaim (Core.Compatibility.fixed _)
-      (alpha.value : ℝ)).statement
-  | .exact _ kind design _ alpha =>
-    kind.moduleSpec.typeI.Statement (kind.input design.model.sizes alpha)
-  | .exactStudy _ kind design _ alpha =>
-    kind.moduleSpec.typeI.Statement (kind.input design.model alpha)
-  | .randomised _ r => Randomised.typeI.Statement r
-  | .oneSampleScore _ n reference alpha cutoff =>
-    OneSampleScoreExact.typeI.Statement ⟨n, reference, alpha, cutoff, false⟩
-  | .oneSampleWald _ n reference alpha cutoff =>
-    OneSampleScoreExact.typeI.Statement ⟨n, reference, alpha, cutoff, true⟩
+  | .method _ id d => id.method.typeI.Statement d
   | .assumed name guarantee design null alpha =>
     typeIClaim (Core.Compatibility.fixed (design.model.view i.laws).base)
       (null.denote i.laws design.model) (i.test name design.model)
       (match guarantee.scope with
         | .finiteSample => (alpha.value : ℝ)
         | .largeSample => (alpha.value : ℝ) + i.slack name)
-  | .associated name method design _ alpha _ =>
+  | .associated name cited design _ alpha _ =>
     typeIClaim (Core.Compatibility.fixed (i.studies design.model).view.base)
       (i.studies design.model).model.noAssociation (i.studyTest name design.model)
-      (match method.scope with
+      (match cited.scope with
         | .finiteSample => (alpha.value : ℝ)
         | .largeSample => (alpha.value : ℝ) + i.slack name)
   | .looks _ members alpha => Test.union i members alpha
@@ -338,11 +288,7 @@ mutual
 /-- Every single test in a test stops at fixed sizes, so its design supplies the model's
 law. -/
 def Test.fixed : Test → Bool
-  | .fisher _ design .. => design.stopping == .fixed
-  | .exact _ _ design .. => design.stopping == .fixed
-  | .exactStudy _ _ design .. => design.stopping == .fixed
-  | .randomised _ r => r.design.stopping == .fixed
-  | .oneSample .. | .oneSampleScore .. | .oneSampleWald .. | .twoStage .. => true
+  | .method _ id d => id.method.fixed d
   | .member t => Test.fixed t
   | .assumed _ _ design .. => design.stopping == .fixed
   | .associated _ _ design .. => design.stopping == .fixed
@@ -360,11 +306,37 @@ end
 
 def Request.fixed (q : Request) : Bool := q.test.all Test.fixed
 
-def Test.result : Test → ObservedCounts → ReportedResult → Prop
-  | .exact _ .fisherOneSided design _ alpha, observed, reported =>
-    (OneSided.moduleSpec.result.getD Checked.unsupported).Statement
-      ((design.model.sizes, alpha), observed, reported)
-  | _, _, _ => False
+/-- A test's reported p-value and decision for observed counts. -/
+def Test.observed : Test → ObservedCounts → ReportedResult → Checked Unit
+  | .method _ id d, observed, reported => id.method.observed d observed reported
+  | _, _, _ => Checked.unsupported
+
+/-- A claim about a test's reported results for observed data. -/
+def Test.checkedResult : Test → ResultData → Checked Unit
+  | .method _ id d, data => id.method.result d data
+  | _, _ => Checked.unsupported
+
+/-- A claim about a planning target for a test, at selected sizes or found by a search. -/
+def Test.plan (t : Test) (range : Option SearchRange) (target : PlanningTarget)
+    (selected : PlanSelection) : Checked Unit :=
+  match t with
+  | .method _ id d => id.method.plan d range target selected
+  | _ => Checked.unsupported
+
+def PlanQuery.checked (query : PlanQuery) (target : PlanningTarget)
+    (selection : Option PlanSelection) : Checked Unit :=
+  match query, selection with
+  | .meets t, some chosen => t.plan none target chosen
+  | .search t _ range, some chosen => t.plan (some range) target chosen
+  | .stageSearch reference maxTotal criterion, some (.stages sizes (.threshold interim final)) =>
+    match target.point with
+    | .response rate =>
+      let spec := stagedPlan.atInput ⟨sizes, .threshold interim final,
+        ⟨reference, rate, target.error, target.power⟩⟩
+      spec.require (fun _ => decide (sizes.first + sizes.second ≤ maxTotal) &&
+        (criterion == "optimal" || criterion == "minimax"))
+    | _ => Checked.unsupported
+  | _, _ => Checked.unsupported
 
 /-- What a request claims. A design that stops by a rule depending on the data supplies
 no sampling law, so no claim about it can be stated: such a request claims `False`. -/
@@ -374,7 +346,7 @@ def Request.Holds (i : Instance) (request : Request) : Prop :=
     match request with
     | .typeI t => t.typeI i
     | .familywise t => t.familywise i
-    | .result _ t observed reported => t.result observed reported
+    | .result _ t observed reported => (t.observed observed reported).Statement ()
     | .checkedResult _ t d => (t.checkedResult d).Statement ()
     | .interval _ d => d.checked.Statement ()
     | .planned _ q target selected => (q.checked target selected).Statement ()
@@ -397,12 +369,10 @@ def Premise.name : Premise → String
   | .procedure name .. => name
 
 def Test.finiteSample : Test → Bool
-  | .fisher .. => true
-  | .exact .. => true
-  | .exactStudy .. => true
-  | .randomised .. | .member .. => true
+  | .method _ id _ => id.method.finiteSample
+  | .member .. => true
   | .assumed _ guarantee .. => guarantee.scope == .finiteSample
-  | .associated _ method .. => method.scope == .finiteSample
+  | .associated _ cited .. => cited.scope == .finiteSample
   | _ => false
 
 /-- What a premise assumes: an assumed test's level, or a graph's familywise bound. -/
@@ -424,13 +394,10 @@ def Premise.Holds (i : Instance) : Premise → Prop
 
 mutual
 def Test.premises : Test → List Premise
-  | .fisher .. => []
-  | .exact .. => []
-  | .exactStudy .. => []
-  | .randomised .. | .oneSample .. | .oneSampleScore .. | .oneSampleWald .. | .twoStage .. => []
+  | .method .. => []
   | .member t => [.member t.name t.level]
   | .assumed name guarantee design null alpha => [.level name guarantee design.model null alpha]
-  | .associated name method design _ alpha _ => [.association name method design.model alpha]
+  | .associated name cited design _ alpha _ => [.association name cited design.model alpha]
   | .bonferroni _ members _ _ => Test.premisesOf members
   | .looks _ members _ => Test.premisesOf members
   | .procedure name rule members alpha .. =>

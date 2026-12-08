@@ -256,4 +256,23 @@ theorem productBinomial_real_le_corner (n m : ℕ) (event : Set (ℕ × ℕ))
   (productBinomial_real_anti_left n m a p q left event lower).trans
     (productBinomial_real_mono_right n m a q b right event upper)
 
+/-- The numerator, over `d ^ n`, of the binomial probability of a decidable set of counts
+at the rate `a / d`. -/
+def countNumerator (n a d : ℕ) (event : ℕ → Prop) [DecidablePred event] : ℕ :=
+  ∑ k ∈ Finset.range (n + 1), if event k then binomialWeight n a d k else 0
+
+/-- The binomial probability of a decidable set of counts at a rational rate is an exact
+fraction with denominator `d ^ n`, which a kernel check can compute. -/
+theorem binomial_real_ratPoint (n a d : ℕ) (le : a ≤ d) (positive : 0 < d)
+    (event : ℕ → Prop) [DecidablePred event] :
+    (ProbabilityTheory.binomial n (ratPoint a d le positive)).real {k | event k} =
+      (countNumerator n a d event : ℝ) / (d ^ n : ℕ) := by
+  classical
+  rw [binomial_real_eq_expectation]
+  simp only [binomialExpectation, countNumerator, Nat.cast_sum, Finset.sum_div, Nat.cast_pow]
+  apply Finset.sum_congr rfl
+  intro k hk
+  rw [binomialMass_ratPoint n a d k le positive (by simpa [Nat.lt_succ_iff] using hk)]
+  by_cases h : event k <;> simp [h]
+
 end StatClaim

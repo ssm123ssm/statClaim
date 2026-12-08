@@ -347,37 +347,21 @@ def counterexamples(inputs: dict) -> list[dict]:
 
 
 def refutation_theorem(refutation: dict, subject: dict | None = None) -> str:
+    """The theorem that a checked witness refutes a Type I claim: the rate and the exact
+    rejection probability there, and for Farrington–Manning the region the bound reads."""
     index = refutation["index"]
     name = refutation["theorem"].removeprefix(f"{NAMESPACE}.")
-    if name.startswith("wald_"):
-        theorem = (
-            "unbalancedWald_refuted"
-            if subject and data.unbalanced_wald(subject)
-            else "wald_refuted"
-        )
-    else:
-        theorem = "proportionZ_refuted"
-    hint = ""
-    if name.startswith("mcnemar_asymptotic_"):
-        theorem = "mcnemarAsymptotic_refuted"
-    elif name.startswith("likelihood_ratio_"):
-        theorem = "likelihoodRatio_refuted"
-    elif name.startswith("pearson_"):
-        theorem = "pearson_refuted"
-    elif name.startswith("binomial_wald_"):
-        theorem = "oneSampleWald_refuted"
-    elif name.startswith("binomial_score_"):
-        theorem = "oneSampleScore_refuted"
-    elif name.startswith("farrington_manning_"):
+    witness = [
+        data.rational(Fraction(refutation["p"])),
+        data.rational(Fraction(refutation["typeI_error"])),
+    ]
+    if name.startswith("farrington_manning_"):
         assert subject is not None
-        theorem = "farringtonManning_refuted"
         _, inner = fm_regions(*data.fm_parameters(subject)[:-1])
-        hint = f" {data.fm_region(inner)}"
-    rate = data.rational(Fraction(refutation["p"]))
-    risk = data.rational(Fraction(refutation["typeI_error"]))
+        witness.append(data.fm_region(inner))
     return (
         f"theorem {name} : ¬ program.Claim {index} :=\n"
-        f"  {data.SEMANTICS}.Program.{theorem} program {index} {rate} {risk}{hint}"
+        f"  {data.SEMANTICS}.Program.refuted_by program {index} ⟨{', '.join(witness)}⟩"
         " (by decide +kernel)"
     )
 

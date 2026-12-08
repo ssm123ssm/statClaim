@@ -24,16 +24,26 @@ and the build checks that the new entry is told apart from the others.
    never silently replace the user's null.
 3. Publish fields through `language_fields.py`. Keep compilation pure: no Lean,
    calculations, filesystem writes or evidence generation while editing.
-4. For claims Lean proves, give the object its meaning in `StatClaim/Semantics/`:
-   a constructor in `Syntax.lean` with its encoding in `Encode.lean` (keys in
-   increasing order, and its case in `Injective.lean`), its
-   contracts in `Contracts.lean`, and its meaning in `Meaning.lean`, or through
-   an `ExactModule` (`Exact.lean`) for an exact test, with result, interval and
-   planning checks where they apply (`Results.lean`, `Intervals.lean`,
-   `Plans.lean`). Write it
-   from the canonical program in `lean_translation/data.py`, and its numerical
-   hints in `lean_translation/material.py`. Add a reference statement to
-   `tests/lean/SemanticsReference.lean`; a test fails if a constructor has none.
+4. For a test whose claims Lean proves, add a method: one file under
+   `StatClaim/Methods/` defining a `Method` (`StatClaim/Spec/Method.lean`), which gives
+   its data, canonical form and the proof that the form determines the data, its
+   contract, and its Type I statement with a kernel check. A method whose tests can be
+   members of a combination also gives a `Member`: their law and rejection event. A
+   test of equal proportions on two binomial arms that rejects by a decidable rule gets
+   its check and refutation from an `EqualProportionsRule` instance, and a test of one
+   binomial rate from a `FixedRateRule`. Add the method to
+   `lean_translation/methods.py` and run `uv run python scripts/update_lean_methods.py`,
+   which writes `StatClaim/Methods/Registry.lean`. The semantics reads every method
+   through the registry (`Test.method`), so the syntax, encoding, injectivity and
+   soundness proofs stay as they are. Write its data from the canonical program in
+   `lean_translation/data.py` with `lean_test`, and its numerical hints in
+   `lean_translation/material.py`. Add a reference statement to
+   `tests/lean/SemanticsReference.lean`. Then run
+   `uv run python scripts/check_lean_layers.py --write` and
+   `uv run python scripts/check_trusted_lean.py`.
+   A new kind of claim or combination still needs a constructor in
+   `StatClaim/Semantics/Syntax.lean`, with its encoding, contracts, meaning and case in
+   `Injective.lean`; a test fails if a constructor has no reference statement.
    Unsupported claims must retain an unresolved requirement, never a verified flag.
    Give each new assumption sentence an id and kind in `methods/identify.py`.
    Add any new diagnostic code, status or limit to `reference.py`; a test fails

@@ -23,6 +23,7 @@ from statclaim.asymptotic import (
 )
 from statclaim.composition import CITED_RULES, cited_rule
 from statclaim.lean_translation.emit import rational
+from statclaim.lean_translation.methods import lean_test
 from statclaim.methods import METHODS, NULL_FORMS, OBSERVATIONAL, OUTCOMES
 from statclaim.planning import MarginTest, fisher_bounds, margin_grid
 from statclaim.wald import PROPORTION_Z_TESTS, find_certificate
@@ -340,36 +341,47 @@ def test(name: object, value: object) -> str:
     if isinstance(value, dict) and value.get("test") in PROPORTION_Z_TESTS:
         record = fields(value, ANALYSIS | {"squared_cutoff"}, "A two-proportion Z analysis")
         cutoff = exact(record["squared_cutoff"], "A squared cutoff")
-        kind = "unbalancedWald" if unbalanced_wald(record) else record["test"].removesuffix("_test")
-        return (
-            f".exact {label} (.{kind} {cutoff})\n      {design(record['design'])}\n      "
-            f"{null(record['null'])}\n      {level(record['alpha'])}"
-        )
+        z_test = (design(record["design"]), null(record["null"]), level(record["alpha"]), cutoff)
+        if record["test"] == "score_test":
+            return lean_test(label, "score_test", *z_test)
+        variant = "unbalanced" if unbalanced_wald(record) else "balanced"
+        return lean_test(label, "wald_test", *z_test, variant=variant)
     if isinstance(value, dict) and value.get("test") == "likelihood_ratio_test":
         record = fields(value, ANALYSIS | {"ratio_cutoff"}, "A likelihood-ratio analysis")
         cutoff = exact(record["ratio_cutoff"], "A likelihood-ratio cutoff")
-        return (
-            f".exact {label} (.likelihoodRatio {cutoff})\n"
-            f"      {design(record['design'])}\n      {null(record['null'])}\n"
-            f"      {level(record['alpha'])}"
+        return lean_test(
+            label,
+            "likelihood_ratio_test",
+            design(record["design"]),
+            null(record["null"]),
+            level(record["alpha"]),
+            cutoff,
         )
     if isinstance(value, dict) and value.get("test") == "pearson_test":
         record = fields(value, ANALYSIS | {"squared_cutoff", "correction"}, "A Pearson analysis")
         cutoff = exact(record["squared_cutoff"], "A squared cutoff")
         corrected = boolean(record["correction"] == "yates")
-        return (
-            f".exact {label} (.pearson {corrected} {cutoff})\n"
-            f"      {design(record['design'])}\n      {null(record['null'])}\n"
-            f"      {level(record['alpha'])}"
+        return lean_test(
+            label,
+            "pearson_test",
+            design(record["design"]),
+            null(record["null"]),
+            level(record["alpha"]),
+            corrected,
+            cutoff,
         )
     if isinstance(value, dict) and value.get("test") == "farrington_manning":
         record = fields(value, ANALYSIS | {"squared_cutoff"}, "A Farrington–Manning analysis")
         cutoff = exact(record["squared_cutoff"], "A squared cutoff")
         margin = exact(record["null"]["value"], "A risk-difference margin")
-        return (
-            f".exact {label} (.farringtonManning {margin} {cutoff})\n"
-            f"      {design(record['design'])}\n      {null(record['null'])}\n"
-            f"      {level(record['alpha'])}"
+        return lean_test(
+            label,
+            "farrington_manning",
+            design(record["design"]),
+            null(record["null"]),
+            level(record["alpha"]),
+            margin,
+            cutoff,
         )
     if isinstance(value, dict) and value.get("test") == "randomisation":
         return randomised(label, value)
@@ -389,15 +401,16 @@ def test(name: object, value: object) -> str:
         f"{design(record['design'])}\n      {null(record['null'])}\n      {level(record['alpha'])}"
     )
     if record["test"] == "fisher":
-        if exact_fisher:
-            if record["alternative"] == "margin":
-                selected = margin_test(record)
-                assert selected.thresholds is not None
-                kind = f"(.margin {rational(selected.margin)} {list(selected.thresholds)})"
-            else:
-                kind = ".fisherOneSided"
-            return f".exact {label} {kind}\n      {parts}"
-        return f".fisher {label}\n      {parts}"
+        analysis = (design(record["design"]), null(record["null"]), level(record["alpha"]))
+        if not exact_fisher:
+            return lean_test(label, "fisher", *analysis, variant="twoSided")
+        if record["alternative"] != "margin":
+            return lean_test(label, "fisher", *analysis, variant="greater")
+        selected = margin_test(record)
+        assert selected.thresholds is not None
+        margin = rational(selected.margin)
+        thresholds = str(list(selected.thresholds))
+        return lean_test(label, "fisher", *analysis, margin, thresholds, variant="margin")
     if declared:
         if record["scope"] not in SCOPES or not isinstance(record["references"], list):
             raise Outside("A declared test's scope or references are not ones the semantics reads.")
@@ -443,17 +456,14 @@ def exact_study(label: str, value: object) -> str:
     )
     model = fields(record["design"], {"model", "stopping"}, "A design")["model"]
     method = record["test"]
+    parts = (study_design(record["design"]), study_null(record["null"]), level(record["alpha"]))
     if method == "fisher_exact":
         has_groups = model["study"] == "case_control" or {"exposed", "unexposed"} <= model.keys()
-        kind = ".fisherGroups" if has_groups else ".fisherMixture"
-    else:
-        kind = ".matched" if method == "mcnemar" else ".incidence"
+        return lean_test(label, method, *parts, variant="groups" if has_groups else "mixture")
     if asymptotic:
-        kind = f"(.matchedAsymptotic {exact(record['squared_cutoff'], 'A squared cutoff')})"
-    return (
-        f".exactStudy {label} {kind}\n      {study_design(record['design'])}\n"
-        f"      {study_null(record['null'])}\n      {level(record['alpha'])}"
-    )
+        cutoff = exact(record["squared_cutoff"], "A squared cutoff")
+        return lean_test(label, method, *parts, cutoff)
+    return lean_test(label, method, *parts)
 
 
 def randomised(label: str, value: object) -> str:
@@ -461,11 +471,14 @@ def randomised(label: str, value: object) -> str:
     stated_null = fields(record["null"], {"predicate", "model"}, "A sharp null")
     if stated_null["predicate"] != "no_effect":
         raise Outside("A randomisation test requires a sharp null.")
-    draws = f"some {count(record['draws'], 'A draw count')}" if "draws" in record else "none"
-    return (
-        f".randomised {label} {{ design := {design(record['design'])}, "
-        f"nullModel := {model(stated_null['model'])}, alpha := {level(record['alpha'])}, "
-        f"draws := {draws} }}"
+    draws = f"(some {count(record['draws'], 'A draw count')})" if "draws" in record else "none"
+    return lean_test(
+        label,
+        "randomisation",
+        design(record["design"]),
+        model(stated_null["model"]),
+        level(record["alpha"]),
+        draws,
     )
 
 
@@ -484,12 +497,14 @@ def policy_test(label: str, value: dict) -> str:
         model = fields(record["model"], {"module", "n"}, "A one-arm model")
         if model["module"] != "one_arm_binomial":
             raise Outside("A one-sample analysis requires a one-arm model.")
-        return (
-            f".{kind} {label} "
-            f"{count(model['n'], 'A sample size')} "
-            f"{probability(record['null_rate'])} {probability(record['alpha'])}"
-            + (f" {exact(record['squared_cutoff'], 'A squared cutoff')}" if has_cutoff else "")
-        )
+        parts = [
+            str(count(model["n"], "A sample size")),
+            probability(record["null_rate"]),
+            probability(record["alpha"]),
+        ]
+        if has_cutoff:
+            parts.append(exact(record["squared_cutoff"], "A squared cutoff"))
+        return lean_test(label, value["test"], *parts)
     record = fields(value, {"test", "design", "rule", "null_rate"}, "A two-stage analysis")
     stages = fields(record["design"], {"module", "n_stage1", "n_stage2"}, "Stage sizes")
     if stages["module"] != "two_stage_binomial":
@@ -497,8 +512,8 @@ def policy_test(label: str, value: dict) -> str:
     first = count(stages["n_stage1"], "A stage size")
     second = count(stages["n_stage2"], "A stage size")
     sizes = f"⟨{first}, {second}⟩"
-    return (
-        f".twoStage {label} {sizes} {stage_rule(record['rule'])} {probability(record['null_rate'])}"
+    return lean_test(
+        label, "two_stage", sizes, stage_rule(record["rule"]), probability(record["null_rate"])
     )
 
 

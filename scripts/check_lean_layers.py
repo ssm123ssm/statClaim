@@ -17,7 +17,16 @@ LIBRARY = ROOT / "StatClaim"
 INDEX = ROOT / "StatClaim.lean"
 
 # Lowest first. A file may import its own layer and every layer before it.
-LAYERS = ["Foundations", "Core", "Modules", "Interface", "Generated", "Semantics", "Methods"]
+LAYERS = [
+    "Foundations",
+    "Core",
+    "Modules",
+    "Interface",
+    "Generated",
+    "Spec",
+    "Methods",
+    "Semantics",
+]
 IMPORT = re.compile(r"^(?:public )?import ([\w.]+)", re.M)
 
 

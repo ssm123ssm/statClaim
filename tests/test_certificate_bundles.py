@@ -12,6 +12,7 @@ from statclaim.lean_translation import certificate as program
 from statclaim.verification import (
     VerificationError,
     _check_proof,
+    _failure_detail,
     _run,
     canonical_bytes,
     certify_program,
@@ -25,6 +26,13 @@ RESULT = ROOT / "examples/fisher_result.stat"
 
 def inputs() -> dict:
     return program.payload(Source(RESULT.read_text(), "examples/fisher_result.stat"))
+
+
+def test_a_long_failure_keeps_its_first_error():
+    first = "Proof.lean:3:4: error: Tactic `decide` failed to reduce"
+    detail = _failure_detail(first + "\n" + "x" * 7000 + "\nlast line")
+    assert detail.startswith(first) and detail.endswith("last line")
+    assert _failure_detail("short") == "short"
 
 
 def test_successful_subprocess_without_audit_marker_is_insufficient(monkeypatch, tmp_path):
