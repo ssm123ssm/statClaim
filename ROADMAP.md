@@ -148,6 +148,57 @@ and the smallest one are separate claims; composing verified parts never
 certifies a whole design by itself. Calculations, simulations and proofs stay
 distinguishable in every report. See the [planning roadmap](docs/study-planning.md).
 
+## Research direction: clinically meaningful design guarantees
+
+Explore a model-agnostic framework for making clinical relevance a property of
+the statistical design, not merely an interpretation after a significant result.
+Keep the scientific thresholds, direction of benefit, decision event, parameter
+domains (including nuisance parameters), and acceptable error probabilities
+explicit. Two related approaches should be studied separately before choosing
+a language representation or proof backend:
+
+- **Clinical-margin testing.** Place clinically insufficient effects in the
+  null hypothesis. Control the probability of declaring clinically meaningful
+  superiority uniformly over that null, and require adequate power at a
+  prespecified larger, worthwhile effect. This is an established approach
+  (also called super-superiority); distinguish it from conventional planning
+  that uses a clinical margin only as the target alternative.
+- **Clinically constrained sample-size determination.** Retain the conventional
+  null and rejection rule, but require a lower bound on power over meaningful
+  alternatives and an upper bound on the rejection probability over clinically
+  negligible effects, alongside ordinary Type I error control. Investigate
+  when these constraints induce a nonempty admissible range of sample sizes,
+  including a maximum derived from the clinical constraint rather than an
+  externally supplied search cap. Allow a scientifically justified indifference
+  region between negligible and meaningful effects; incompatible targets must
+  be reported, not silently relaxed.
+
+Research questions and milestones:
+
+1. Formulate both approaches in terms of decision events and pointwise or
+   uniform probability guarantees, without committing to a particular model,
+   test, DSL syntax or Lean representation. Review existing clinical-margin,
+   dual-criterion, constrained-power and decision-theoretic methods before
+   asserting novelty.
+2. Characterize feasibility, equivalence or differences between the approaches,
+   and conditions for lower and upper sample-size bounds. Do not assume
+   monotonicity in sample size: exact discrete tests can have gaps in their
+   admissible sets. Distinguish an exhaustive finite search from a certified
+   bound over all larger sizes.
+3. Work out simple examples, then investigate exact discrete and adaptive
+   designs. For sequential extensions, distinguish the unknown true effect
+   from its observed estimate and assess futility and success rules jointly
+   under the complete sampling policy, with calibrated error and power bounds.
+   Compare expected and maximum recruitment and other design trade-offs.
+4. If useful results emerge, express and check the resulting guarantees in
+   StatClaim, preserving the distinction between proofs, certified bounds,
+   numerical approximations and simulation. Keep the clinical decision target
+   distinct from a conventional rejection, and compare the information lost by
+   imposing a sample-size cap with the margin-testing alternative.
+
+This is an exploratory research direction, not an implemented feature or a
+claim of methodological novelty. See also the [planning roadmap](docs/study-planning.md).
+
 ## Future integrations
 
 - **StatClaim Studio.** The block editor is in `studio/`. Next, use generative AI
