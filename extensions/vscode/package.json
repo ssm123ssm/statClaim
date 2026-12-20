@@ -113,10 +113,10 @@
     "vscode:prepublish": "node scripts/copy-goals.js"
   },
   "dependencies": {
-    "vscode-languageclient": "11.0.0"
+    "vscode-languageclient": "12.0.0"
   },
   "devDependencies": {
-    "@vscode/test-electron": "3.1.0",
+    "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1"
   },
   "license": "MIT",
