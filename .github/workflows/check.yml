@@ -16,7 +16,8 @@ concurrency:
 jobs:
   python:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The Python and Studio suites run sequentially and can exceed ten minutes.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
