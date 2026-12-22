@@ -190,7 +190,7 @@ jobs:
   # Publish the web studio, with the Lean documentation at /docs/, from main, only once
   # every check has passed. The paper links to the studio, so a failed documentation build
   # holds back only /docs/, never the studio.
-  pages:
+  pages-artifact:
     needs: [python, wheel, replicate, lean-editor, container, site, docs]
     if: >-
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
@@ -199,15 +199,8 @@ jobs:
       needs.container.result == 'success' && needs.site.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
+    outputs:
+      artifact-name: ${{ steps.artifact-name.outputs.name }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -218,11 +211,32 @@ jobs:
         with:
           name: docs
           path: dist/studio-site/docs
+      - id: artifact-name
+        run: echo "name=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ steps.artifact-name.outputs.name }}
           path: dist/studio-site
+  # Deploy in a separate job so the uploaded artifact has time to become visible
+  # to the Pages deployment API (actions/deploy-pages#451).
+  pages:
+    needs: pages-artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.pages-artifact.outputs.artifact-name }}
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 45
