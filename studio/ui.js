@@ -98,7 +98,7 @@ const FAMILY_OF = {
   PersonTimeStudy: 'study', RateAnalysis: 'analysis', ObservedEvents: 'data',
   CitedAssociation: 'analysis',
   Observation: 'data', OneSampleObservation: 'data', TwoStageObservation: 'data',
-  Rates: 'planning', Rate: 'planning', MeanDifference: 'planning', HazardRatio: 'planning',
+  Rates: 'planning', RiskDifferenceDomain: 'planning', Rate: 'planning', MeanDifference: 'planning', HazardRatio: 'planning',
   PowerTarget: 'planning', Candidates: 'planning', OneArmCandidates: 'planning',
   TwoStageCandidates: 'planning', LookCandidates: 'planning', PlanningPoint: 'planning', Feasibility: 'planning', Sizing: 'planning',
   // Planning points and searches of observational studies.
@@ -386,6 +386,7 @@ const firstSentence = text => {
   const lead = String(text).split(/(?<=[.;])\s+(?=[A-Z])/)[0];
   return lead.length > 140 ? lead.slice(0, 137) + '…' : lead;
 };
+const rangeText = ranges => (ranges || []).map(([low, high]) => low === high ? String(low) : low + '–' + high).join(', ') || 'none';
 // What a run found, in one line: the numbers behind the grade. Tone is 'ok' or 'warn' when it meets or misses a target.
 export function headline(request) {
   const c = request.calculation || {};
@@ -396,6 +397,22 @@ export function headline(request) {
     // A search of cluster sizes says how far more participants can go: only to the ceiling.
     const ceiling = c.power_ceiling !== undefined ? '; with these clusters power cannot pass ' + percent(c.power_ceiling) : '';
     return {text: 'No size' + (low !== undefined && high !== undefined ? ' from ' + low + ' to ' + high : ' in the range') + ' meets the target' + ceiling, tone: 'warn'};
+  }
+  if (Array.isArray(c.classifications)) {
+    const text = 'Admissible control-arm sizes: ' + rangeText(c.admissible_ranges) +
+      (c.first_excluded != null ? '; global upper bound ' + c.global_upper_bound : '') +
+      (c.undecided_candidates ? '; ' + c.undecided_candidates + ' undecided' : '');
+    return {text, tone: c.undecided_candidates || !c.admissible_ranges.length ? 'warn' : 'ok'};
+  }
+  if (c.domain_power_status !== undefined || c.undecided_candidates !== undefined) {
+    const size = sizeText(c);
+    if (decision === 'target_met') {
+      const prefix = c.candidates_evaluated !== undefined ? 'Sufficient size: ' + size + ', ' : '';
+      return {text: prefix + 'uniform power ≥ ' + percent(c.domain_power_lower_bound) +
+        ', negligible rejection ≤ ' + percent(c.negligible_rejection_upper_bound), tone: 'ok'};
+    }
+    const text = decision === 'undecided' ? 'Uniform probability bounds undecided' : 'A uniform probability bound is violated';
+    return {text: text + (size ? ' at ' + size : ''), tone: 'warn'};
   }
   // A precision target: the margin of error reached, and the assurance when asked.
   if (c.margin_achieved !== undefined || c.precision_target_met !== undefined && c.target_margin !== undefined) {
@@ -548,6 +565,34 @@ export function calculationLines(calculation, decision) {
   if (c.lower && c.upper) lines.push(['Interval', decimal(c.lower) + ' to ' + decimal(c.upper) + (c.level ? ', level ' + decimal(c.level) : '')]);
   const size = c.p_value === undefined && c.lower === undefined ? sizeText(c) : '';
   if (size) lines.push(['Size', size]);
+  if (Array.isArray(c.classifications)) {
+    for (const label of ['admissible', 'refuted', 'undecided']) {
+      lines.push([human(label).replace(/^./, ch => ch.toUpperCase()), rangeText(c[label + '_ranges'])]);
+    }
+    if (c.first_excluded != null) lines.push(['Global upper bound', String(c.global_upper_bound) + ' controls; all larger sizes refuted']);
+    if (c.minimum_admissible != null) lines.push(['Minimum admissible', String(c.minimum_admissible)]);
+    if (c.maximum_admissible != null) lines.push(['Maximum admissible', String(c.maximum_admissible)]);
+    for (const row of c.classifications) {
+      const result = row.result;
+      if (result.status === 'refuted') lines.push([row.n_control + ' control, ' + row.n_treatment + ' treatment',
+        human(result.constraint) + ' violated at control ' + percent(result.p_control) + ', treatment ' + percent(result.p_treatment)]);
+    }
+    lines.push(['Searched', plural(c.candidates_evaluated, 'candidate')]);
+    return lines;
+  }
+  if (c.domain_power_status !== undefined || c.undecided_candidates !== undefined) {
+    if (c.domain_power_status !== undefined) {
+      lines.push(['Uniform power', c.domain_power_lower_bound ? 'At least ' + percent(c.domain_power_lower_bound) : human(c.domain_power_status)]);
+      lines.push(['Negligible rejection', c.negligible_rejection_upper_bound ? 'At most ' + percent(c.negligible_rejection_upper_bound) : human(c.negligible_rejection_status)]);
+      lines.push(['Type I bound', 'At most ' + percent(c.typeI_bound)]);
+      for (const name of ['negligible', 'meaningful']) {
+        const witness = c[name + '_witness'];
+        if (witness) lines.push([human(name) + ' violation', 'Control ' + percent(witness[0]) + ', treatment ' + percent(witness[1])]);
+      }
+    }
+    if (c.candidates_evaluated !== undefined) lines.push(['Searched', plural(c.candidates_evaluated, 'candidate') + ', ' + (c.undecided_candidates || 0) + ' undecided']);
+    return lines;
+  }
   // Fisher's test at looks, summed exactly: each look's chance of stopping and the expected size.
   if (Array.isArray(c.looks) && c.power_lower === undefined) {
     lines.push(['Looks', c.looks.map(look => look.n_control + ' and ' + look.n_treatment + ': stops ' + percent(look.stop)).join('; '),

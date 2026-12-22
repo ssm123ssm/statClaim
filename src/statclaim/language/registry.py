@@ -95,6 +95,7 @@ from statclaim.language.ir import (
     AssignmentIR,
     AssociationAnalysisIR,
     AssociationTableIR,
+    CandidatesIR,
     CandidateSpaceIR,
     CitedAnalysisIR,
     ClaimIR,
@@ -120,6 +121,7 @@ from statclaim.language.ir import (
     PlannableIR,
     PlannedIntervalIR,
     PlanningPointIR,
+    PowerTargetIR,
     PriorIR,
     RateAnalysisIR,
     RateIR,
@@ -154,16 +156,19 @@ from statclaim.language.points import (
     _probability,
     _rates,
     _reestimation,
+    _risk_difference_domain,
     _risks,
     _slope,
     _total_sizes,
 )
 from statclaim.language.searches import (
+    _admissible_sizes,
     _allocated,
     _candidates,
     _cluster_counts,
     _cluster_sizes,
     _difference_interval,
+    _global_admissible_sizes,
     _interval,
     _look_sizes,
     _one_arm,
@@ -951,6 +956,21 @@ MODULES = {
                     lean=in_lean("planning", "Modules/FisherPower"),
                 ),
                 _constructor(
+                    "risk_difference_domain",
+                    (
+                        ("negligible_difference", "number"),
+                        ("meaningful_difference", "number"),
+                        ("maximum_negligible_rejection", "level"),
+                    ),
+                    "RiskDifferenceDomain",
+                    _risk_difference_domain,
+                    documentation="Require a rejection ceiling for all rate pairs whose treatment "
+                    "minus control difference is at most negligible_difference, and a power floor "
+                    "for all pairs whose difference is at least meaningful_difference. "
+                    "Supported by the fixed one-sided Fisher test.",
+                    lean=in_lean("planning", "Methods/DomainPlanning"),
+                ),
+                _constructor(
                     "mean_difference",
                     (
                         ("value", "number"),
@@ -1240,9 +1260,9 @@ MODULES = {
                     ),
                     "PowerTarget",
                     _power_target,
-                    documentation="Require power of at least minimum at one planning point, "
-                    "and a Type I error bound of at most maximum_typeI under the null. "
-                    "Power at this point is not a guarantee for other alternatives. For a "
+                    documentation="Require power of at least minimum at a planning point or "
+                    "throughout a risk_difference_domain, and a Type I error bound of at most "
+                    "maximum_typeI under the null. For a "
                     "design whose level is not proved, nulls lists where simulate(...) judges "
                     "its Type I error. For a family, rejecting says whether power means "
                     'rejecting "any" endpoint or "all" of them.',
@@ -1454,6 +1474,32 @@ MODULES = {
                         "Modules/FisherPower",
                         "Modules/BinomialPower",
                         "Modules/AssociationPower",
+                    ),
+                ),
+                _constructor(
+                    "admissible_sample_sizes",
+                    (("candidates", CandidatesIR), ("target", PowerTargetIR)),
+                    "PlanningClaim",
+                    _admissible_sizes,
+                    documentation="Classify every candidate in a finite two-arm risk-difference "
+                    "search as admissible, refuted by a violating parameter pair, or undecided. "
+                    "Lean checks the exhaustive enumeration and every decided classification.",
+                    lean=in_lean("claim", "Methods/DomainRange"),
+                ),
+                _constructor(
+                    "global_admissible_sample_sizes",
+                    (
+                        ("analysis", AnalysisIR),
+                        ("target", PowerTargetIR),
+                        ("treatment_per_control", "integer", True),
+                        ("classification_limit", "integer", True),
+                    ),
+                    "PlanningClaim",
+                    _global_admissible_sizes,
+                    documentation="Certify a global upper bound for admissible one-sided Fisher "
+                    "designs and classify the finite prefix within the computational limit.",
+                    lean=in_lean(
+                        "claim", "Methods/GlobalDomainRange", "Modules/FisherGlobalCeiling"
                     ),
                 ),
                 _constructor(

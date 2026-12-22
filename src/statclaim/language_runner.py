@@ -960,6 +960,27 @@ def _planning_lines(details: dict) -> list[str]:
     if details.get("verification_scope") == "cited_planning":
         return _approximate_lines(details)
     calculation = details["calculation"]
+    if "classifications" in calculation:
+        from statclaim.domain_planning import format_ranges
+
+        lines = [
+            f"  {label.capitalize()} control-arm sizes: "
+            f"{format_ranges(calculation[label + '_ranges'])}"
+            for label in ("admissible", "refuted", "undecided")
+        ]
+        if "first_excluded" in calculation:
+            lines.append(
+                f"  Global upper bound = {calculation['global_upper_bound']} controls; "
+                f"all sizes >= {calculation['first_excluded']} refuted."
+            )
+        for label in ("minimum_admissible", "maximum_admissible"):
+            if calculation[label] is not None:
+                lines.append(f"  {label.replace('_', ' ')} control-arm size = {calculation[label]}")
+        lines.append(
+            f"  candidates evaluated = {calculation['candidates_evaluated']}; "
+            "no formal certificate issued."
+        )
+        return lines
     lines = []
     if "n_control" in calculation:
         lines.append(
@@ -1016,6 +1037,16 @@ def _planning_lines(details: dict) -> list[str]:
             "expected sample size under the null ~ "
             f"{calculation['expected_sample_size_null']['decimal_approximation']}"
         )
+    if "domain_power_status" in calculation:
+        lines.append(
+            f"  uniform power = {calculation['domain_power_status']}; "
+            f"negligible rejection ceiling = {calculation['negligible_rejection_status']}"
+        )
+        for name in ("negligible", "meaningful"):
+            if (witness := calculation.get(f"{name}_witness")) is not None:
+                lines.append(
+                    f"  {name} violation at p_control = {witness[0]}, p_treatment = {witness[1]}"
+                )
     if "power" in calculation:
         lines.append(
             f"  power ~ {calculation['power']['decimal_approximation']}; "
@@ -1121,6 +1152,12 @@ def calculate_margin(report: dict, subject, request: RequestIR, options: dict) -
 
 def calculate_exact(report: dict, subject, request: RequestIR, options: dict) -> dict:
     """Fisher's two-arm test, a one-sample test or a two-stage design."""
+    from statclaim.language.ir import RiskDifferenceDomainIR
+
+    if isinstance(subject.target.at, RiskDifferenceDomainIR):
+        from statclaim.domain_planning import run
+
+        return run(report, subject, verify=options["verify"])
     if isinstance(subject, FeasibilityIR):
         run = run_power_plan if isinstance(subject.analysis, AnalysisIR) else run_policy_plan
         return run(report, subject.lower(), **options)

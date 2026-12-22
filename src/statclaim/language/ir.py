@@ -1010,6 +1010,15 @@ class ObservationIR:
 
 
 @dataclass(frozen=True)
+class RiskDifferenceDomainIR(PlanningPointIR):
+    """Two continuous risk-difference domains and the ceiling on negligible rejection."""
+
+    negligible_difference: Fraction
+    meaningful_difference: Fraction
+    maximum_negligible_rejection: Fraction
+
+
+@dataclass(frozen=True)
 class RatesIR(PlanningPointIR):
     """One success probability per arm and, for a test of cluster proportions, the
     intracluster correlation."""
@@ -1488,6 +1497,15 @@ class CandidatesIR(CandidateSpaceIR):
 
 
 @dataclass(frozen=True)
+class GlobalCandidatesIR(CandidateSpaceIR):
+    """All positive control sizes at a fixed integer allocation ratio."""
+
+    analysis: "AnalysisIR"
+    ratio: int
+    classification_limit: int
+
+
+@dataclass(frozen=True)
 class LookCandidatesIR(CandidateSpaceIR):
     """Designs with the declared looks' test, null and allocation whose looks' sizes per
     control arm are searched freely: every increasing choice from min_per_arm to max_per_arm
@@ -1615,6 +1633,7 @@ class SizingIR:
     candidates: CandidateSpaceIR
     target: PowerTargetIR
     minimal: bool = False
+    classify: bool = False
 
 
 @dataclass(frozen=True)

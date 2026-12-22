@@ -108,6 +108,7 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 
 | Object | Meaning | Public fields |
 | --- | --- | --- |
+| RiskDifferenceDomain | Continuous negligible and meaningful risk-difference domains with a rejection ceiling. | `negligible_difference: exact number`, `meaningful_difference: exact number`, `maximum_negligible_rejection: exact number` |
 | Rates | Planning point for two arms; an input, not a fact. | `p_control: exact number`, `p_treatment: exact number`, `icc: Option[exact number]`, `cluster_size_cv: Option[exact number]` |
 | Rate | Planning point for a single response rate. | `value: exact number` |
 | MeanDifference | Planning point for a continuous outcome: a mean difference and an SD. | `value: exact number`, `sd: exact number`, `icc: Option[exact number]`, `cluster_size_cv: Option[exact number]`, `sd_treatment: Option[exact number]`, `skewness: Option[exact number]` |
@@ -147,7 +148,8 @@ A field is read with a dot: `analysis.alpha`. Only the fields listed here exist.
 | Evidence | Checked properties, assumptions and certificate. | `grade: string`, `sources: list`, `machine_checked: string`, `claim: Claim`, `certificate: Option[CertificateReference]`, `references: list`, `established_properties: list`, `required_assumptions: list` |
 | CertificateReference | Certificate identity, path and hash. | `certificate_id: string`, `file: string`, `directory: string`, `sha256: string` |
 | CalculationDetails | Exact p-value, alpha and test details. | `p_value: exact number`, `alpha: exact number`, `observed_table_probability: exact number`, `p_value_le_alpha: boolean`, `test: string`, `test_version: string` |
-| PlanningDetails | Calculated sizes, power and target components; not proof evidence. | `n_control: Option[integer]`, `n_treatment: Option[integer]`, `total_sample_size: Option[integer]`, `power: Option[exact number]`, `power_target_met: boolean`, `typeI_bound: Option[exact number]`, `typeI_target_met: Option[boolean]`, `candidates_evaluated: Option[integer]`, `minimum_sample_size_claim: Option[string]` |
+| PlanningDetails | Calculated sizes, power and target components; not proof evidence. | `n_control: Option[integer]`, `n_treatment: Option[integer]`, `total_sample_size: Option[integer]`, `power: Option[exact number]`, `power_target_met: boolean`, `domain_power_status: Option[string]`, `negligible_rejection_status: Option[string]`, `domain_power_lower_bound: Option[exact number]`, `negligible_rejection_upper_bound: Option[exact number]`, `negligible_target_met: Option[boolean]`, `typeI_bound: Option[exact number]`, `typeI_target_met: Option[boolean]`, `candidates_evaluated: Option[integer]`, `undecided_candidates: Option[integer]`, `minimum_sample_size_claim: Option[string]` |
+| DomainRangeDetails | Classifications, contiguous ranges, extrema and global upper bound when available. | `first_excluded: Option[integer]`, `global_upper_bound: Option[integer]`, `critical: Option[integer]`, `ceiling_method: Option[string]`, `classification_limit: Option[integer]`, `classifications: list`, `admissible_ranges: list`, `refuted_ranges: list`, `undecided_ranges: list`, `minimum_admissible: Option[integer]`, `maximum_admissible: Option[integer]`, `range_complete: boolean`, `min_per_arm: integer`, `max_per_arm: integer`, `candidates_evaluated: integer`, `undecided_candidates: integer` |
 | OneSampleDetails | Calculated critical value, error and power of a one-sample test. | `n: Option[integer]`, `critical_value: Option[integer]`, `typeI: Option[exact number]`, `typeI_target_met: Option[boolean]`, `power: Option[exact number]`, `power_target_met: boolean`, `candidates_evaluated: Option[integer]`, `minimum_sample_size_claim: Option[string]` |
 | OneSampleResultDetails | Exact one-sided p-value, critical value and decision. | `n: integer`, `responses: integer`, `critical_value: integer`, `p_value: exact number`, `alpha: exact number`, `reject_null: boolean`, `test: string` |
 | DifferenceDetails | Estimate and interval for a difference of two proportions. | `level: exact number`, `arm_level: exact number`, `estimate: exact number`, `lower: exact number`, `upper: exact number`, `method: string` |
@@ -555,6 +557,8 @@ Exact power at a planning point, target checks and a bounded sample-size search 
 
 - `binomial_rates(p_control: number, p_treatment: number, icc?: number, cluster_size_cv?: number) -> Rates`
   A planning point: one success probability per arm. It is an input for power, not the null and not an established fact. A test of cluster proportions also needs icc, the intracluster correlation, and simulate(...) takes cluster_size_cv, how much cluster sizes vary.
+- `risk_difference_domain(negligible_difference: number, meaningful_difference: number, maximum_negligible_rejection: level) -> RiskDifferenceDomain`
+  Require a rejection ceiling for all rate pairs whose treatment minus control difference is at most negligible_difference, and a power floor for all pairs whose difference is at least meaningful_difference. Supported by the fixed one-sided Fisher test.
 - `mean_difference(value: number, sd: number, icc?: number, cluster_size_cv?: number, sd_treatment?: number, skewness?: number) -> MeanDifference`
   A planning point for a continuous outcome: the true mean difference, treatment minus control, and the standard deviation of one participant's outcome on the analysed scale. For a mixed model, sd is the effective standard deviation of the contrast. A test of cluster means also needs icc, the intracluster correlation: the share of the variance that lies between clusters; simulate(...) also takes cluster_size_cv, the coefficient of variation of cluster sizes. To simulate a two-sample t-test in another scenario, give sd_treatment, the treatment arm's SD (sd is then the control arm's), or skewness, for a gamma-shaped outcome. All are planning inputs.
 - `hazard_ratio(value: number, events: integer) -> HazardRatio`
@@ -588,7 +592,7 @@ Exact power at a planning point, target checks and a bounded sample-size search 
 - `interval_sizes(interval: PlannedInterval, min_size: integer, max_size: integer, ratio?: integer) -> IntervalCandidates`
   Sizes for a planned interval, in the design's own units: the participants of one group or population; for two fixed groups, the first (exposed, cases, or the control arm of a trial) with ratio of the other for each; or the pairs or events.
 - `power_target(at: PlanningPoint, minimum: number, maximum_typeI: level, nulls?: NullScenarios, rejecting?: string) -> PowerTarget`
-  Require power of at least minimum at one planning point, and a Type I error bound of at most maximum_typeI under the null. Power at this point is not a guarantee for other alternatives. For a design whose level is not proved, nulls lists where simulate(...) judges its Type I error. For a family, rejecting says whether power means rejecting "any" endpoint or "all" of them.
+  Require power of at least minimum at a planning point or throughout a risk_difference_domain, and a Type I error bound of at most maximum_typeI under the null. For a design whose level is not proved, nulls lists where simulate(...) judges its Type I error. For a family, rejecting says whether power means rejecting "any" endpoint or "all" of them.
 - `endpoint_points(at: list, correlation: number) -> EndpointPoints`
   A planning point for a family: one point per member, in order (binomial_rates for Fisher's test, mean_difference for a t-test), and the correlation between endpoints measured on the same participants, from 0 for independent endpoints to below 1. Planning inputs.
 - `null_scenarios(at: list) -> NullScenarios`
@@ -619,6 +623,10 @@ Exact power at a planning point, target checks and a bounded sample-size search 
   A planning point for a single-arm design.
 - `sample_size(candidates: Candidates, target: Target) -> PlanningClaim`
   Claim that some candidate meets the target. The search is ascending; a sufficient size is not claimed to be the smallest possible.
+- `admissible_sample_sizes(candidates: Candidates, target: PowerTarget) -> PlanningClaim`
+  Classify every candidate in a finite two-arm risk-difference search as admissible, refuted by a violating parameter pair, or undecided. Lean checks the exhaustive enumeration and every decided classification.
+- `global_admissible_sample_sizes(analysis: Analysis, target: PowerTarget, treatment_per_control?: integer, classification_limit?: integer) -> PlanningClaim`
+  Certify a global upper bound for admissible one-sided Fisher designs and classify the finite prefix within the computational limit.
 - `smallest_sample_size(candidates: Candidates, target: Target) -> PlanningClaim`
   Claim that a candidate meets the target and that no smaller candidate in the declared range does. Nothing is claimed outside the range.
 
@@ -1135,6 +1143,8 @@ An `error` makes the file invalid. An `obligation` leaves a claim unresolved; it
 | `typeI_target_not_established` | obligation | The analysis's level exceeds the requested Type I bound. |
 | `typeI_target_not_met` | obligation | The calculated Type I error exceeds the target. |
 | `power_target_not_met` | obligation | The calculated power is below the target. |
+| `domain_bound_not_met` | obligation | An exact probability violates a uniform domain bound. |
+| `domain_bounds_undecided` | obligation | The subdivision did not settle a domain bound. |
 | `no_feasible_candidate` | obligation | No design in the searched range meets the target. |
 | `verification` | obligation | Lean could not establish the claim; the message says why. |
 | `source_changed` | obligation | The file changed while it was being checked. |

@@ -75,6 +75,94 @@ For unequal allocation, replace `equal_arm_sizes` with `allocated_arm_sizes`.
 With `treatment_per_control=2`, each candidate has `n` controls and `2n`
 treated participants. See `examples/unequal_allocation.stat`.
 
+## Plan over continuous risk-difference domains
+
+The one-sided Fisher test supports `risk_difference_domain` as a power target.
+For example, require at most 10% rejection probability when the treatment
+response rate exceeds the control rate by at most five percentage points,
+and at least 80% power when it exceeds control by at least 60 points.
+
+```stat
+let domain = risk_difference_domain(
+    negligible_difference=1/20,
+    meaningful_difference=3/5,
+    maximum_negligible_rejection=1/10,
+)
+let target = power_target(at=domain, minimum=4/5, maximum_typeI=1/20)
+let verification = verify(meets(analysis=analysis, target=target))
+let candidates = equal_arm_sizes(analysis=analysis, min_per_arm=5, max_per_arm=20)
+let sizing_claim = sample_size(candidates=candidates, target=target)
+let recommendation = calculate(sizing_claim)
+let sizing = verify(sizing_claim)
+```
+
+See [risk_difference_domain.stat](../examples/risk_difference_domain.stat) for
+an executable example with illustrative thresholds. Its search finds 10 per arm.
+Both risk differences lie
+in [0, 1], with the meaningful difference strictly larger. The three bounds
+cover the respective continuous domains for every admissible baseline rate.
+Lean checks exact probability bounds on cells covering the domains, using
+monotonicity of the rejection region. A failed numerical check can yield an
+exact violating parameter pair or an undecided result if subdivision is
+insufficient. `sample_size` certifies a sufficient design.
+
+### Classify an entire range
+
+Use `admissible_sample_sizes` to classify every candidate in a finite search
+with a fixed allocation and the same risk-difference target.
+
+```stat
+let candidates = equal_arm_sizes(analysis=analysis, min_per_arm=4, max_per_arm=18)
+let claim = admissible_sample_sizes(candidates=candidates, target=target)
+let assessed = calculate(claim)
+let checked = verify(claim)
+```
+
+Lean checks that the enumeration covers each candidate exactly once, that all
+admissible candidates meet the three bounds, and that every refuted candidate
+has a rational parameter pair with a strictly violating rejection probability.
+Undecided candidates carry no assertion about feasibility. The declared test
+level must fit the requested Type I error ceiling, as in the sufficient-size search.
+
+The [gap example](../examples/admissible_sample_sizes.stat) verifies sizes 6–12
+and 16 per arm. Sizes 13–15 violate the negligible-effect ceiling. A minimum or
+maximum is established when all candidates closer to that end of the range are
+refuted. Read `calculation.minimum_admissible`, `maximum_admissible`, and
+`range_complete` to inspect these results. These extrema concern only the declared
+finite candidate space. Larger exhaustive proof searches may need a longer
+`statclaim check --timeout`.
+
+### Global admissible sizes
+
+For a positive negligible difference and a rejection ceiling strictly below one,
+use the same target to derive a certified global sample-size ceiling.
+
+```stat
+let claim = global_admissible_sample_sizes(analysis=analysis, target=target)
+let assessed = calculate(claim)
+let checked = verify(claim)
+```
+
+The [global example](../examples/global_admissible_sample_sizes.stat) establishes
+that the only admissible equal-arm sizes are 6–12 and 16. The first globally
+excluded size is 18, the certified upper bound is 17, and the exact maximum is
+16 (size 17 has a separate refutation).
+
+The proof uses the negligible-effect boundary with zero control response. With
+allocation 1:r, Fisher's one-sided p-value after k treatment responses is at most
+(r/(r+1))^k. Once this is at or below alpha, a binomial tail at the negligible
+difference gives a lower bound on rejection for every larger allocation. Lean
+checks the exact tail or a rational analytical bound in the large-size case.
+
+Set `treatment_per_control` for an integer allocation ratio and
+`classification_limit` to limit the number of control sizes evaluated (zero
+requests the ceiling alone). By default the finite prefix may reach 500 in the
+larger arm. Any unclassified sizes below the ceiling remain undecided. A global
+minimum is reported once all smaller sizes are refuted, and a global maximum
+once all larger sizes below the ceiling are refuted. Read
+`calculation.first_excluded`, `global_upper_bound`, `minimum_admissible`,
+`maximum_admissible`, and `range_complete`.
+
 ## Plan an observational study
 
 Fisher's test of association in a cohort or case-control study has exact power too.

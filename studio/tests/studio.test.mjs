@@ -1136,6 +1136,25 @@ test('a check block says what its run found, with the numbers', async () => {
     n_control: 36, n_treatment: 36, power: '0.800390263055211200', minimum_power: '0.8', power_target_met: true,
     typeI_target_met: true, min_per_arm: 20, max_per_arm: 60, candidates_evaluated: 17}};
   assert.equal(headline(sizing).text, 'Smallest size: 36 per arm, power 80.04%');
+  const domain = {n_control: 10, n_treatment: 10, candidates_evaluated: 6,
+    domain_power_status: 'met', negligible_rejection_status: 'met', typeI_bound: exact('1/20', '0.05'),
+    domain_power_lower_bound: exact('4/5', '0.8'), negligible_rejection_upper_bound: exact('1/10', '0.1')};
+  assert.deepEqual(headline({decision: 'target_met', calculation: domain}),
+    {text: 'Sufficient size: 10 per arm, uniform power ≥ 80%, negligible rejection ≤ 10%', tone: 'ok'});
+  const {calculationLines} = await import(new URL('ui.js', platform));
+  assert.ok(calculationLines(domain, 'target_met').some(([label, value]) => label === 'Uniform power' && value === 'At least 80%'));
+  assert.equal(headline({decision: 'undecided', calculation: {undecided_candidates: 2}}).tone, 'warn');
+  const classified = {classifications: [{n_control: 13, n_treatment: 13, result: {status: 'refuted', constraint: 'negligible_rejection', p_control: '1/32', p_treatment: '37/160'}}],
+    admissible_ranges: [[6, 12], [16, 16]], refuted_ranges: [[13, 15]], undecided_ranges: [],
+    candidates_evaluated: 15, undecided_candidates: 0, minimum_admissible: 6, maximum_admissible: 16};
+  assert.deepEqual(headline({decision: 'range_classified', calculation: classified}),
+    {text: 'Admissible control-arm sizes: 6–12, 16', tone: 'ok'});
+  assert.ok(calculationLines(classified, 'range_classified').some(([label, value]) => label === 'Maximum admissible' && value === '16'));
+  assert.ok(calculationLines(classified, 'range_classified').some(([label]) => label === '13 control, 13 treatment'));
+  const global = {...classified, first_excluded: 18, global_upper_bound: 17};
+  assert.match(headline({decision: 'range_classified', calculation: global}).text, /global upper bound 17/);
+  assert.ok(calculationLines(global, 'range_classified').some(([label, value]) =>
+    label === 'Global upper bound' && value === '17 controls; all larger sizes refuted'));
   assert.equal(headline({decision: 'target_met', calculation: {n_stage1: 13, n_stage2: 30, power: '0.8002', minimum_power: '0.8', power_target_met: true}}).text,
     'Power 80.02% at 13 then 30, meets the 80% target');
   assert.deepEqual(headline({decision: 'no_feasible_candidate', calculation: {min_n: 10, max_n: 20}}), {text: 'No size from 10 to 20 meets the target', tone: 'warn'});

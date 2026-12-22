@@ -24,6 +24,7 @@ from statclaim.language.ir import (
     ClaimIR,
     ClusterCandidatesIR,
     DifferenceIntervalIR,
+    GlobalCandidatesIR,
     HazardRatioIR,
     IncidenceRatesIR,
     IntervalCandidatesIR,
@@ -32,8 +33,10 @@ from statclaim.language.ir import (
     OneArmCandidatesIR,
     OneArmModelIR,
     OneSampleObservationIR,
+    PowerTargetIR,
     PrecisionTargetIR,
     PriorIR,
+    RiskDifferenceDomainIR,
     RuleIR,
     SizingIR,
     TotalCandidatesIR,
@@ -297,6 +300,13 @@ def _sizing(minimal: bool) -> Callable:
                 "selected design's error and power.",
                 candidates.span,
             )
+        if isinstance(goal.at, RiskDifferenceDomainIR) and minimal:
+            fail(
+                "unsupported_claim",
+                "Use sample_size for a sufficient domain-checked design; "
+                "minimality requires proving failure for each smaller candidate.",
+                candidates.span,
+            )
         _check_point(candidates.value.analysis, arguments["target"], candidates.span)
         point = arguments["target"].value.at
         if isinstance(point, IncidenceRatesIR) and point.events is not None:
@@ -322,6 +332,54 @@ def _sizing(minimal: bool) -> Callable:
         )
 
     return build
+
+
+def _admissible_sizes(arguments: dict[str, LocatedValue], span: Span) -> ClaimIR:
+    candidates, target = arguments["candidates"], arguments["target"]
+    if (
+        not isinstance(candidates.value, CandidatesIR)
+        or not isinstance(target.value, PowerTargetIR)
+        or not isinstance(target.value.at, RiskDifferenceDomainIR)
+    ):
+        fail(
+            "unsupported_claim",
+            "Admissible ranges require fixed two-arm sizes and a risk-difference domain target.",
+            span,
+        )
+    _check_point(candidates.value.analysis, target, candidates.span)
+    return ClaimIR(
+        "sample_size",
+        SizingIR(candidates.value, target.value, classify=True),
+        candidates.name or "<expression>",
+    )
+
+
+def _global_admissible_sizes(arguments: dict[str, LocatedValue], span: Span) -> ClaimIR:
+    analysis, target = arguments["analysis"], arguments["target"]
+    domain = target.value.at
+    if not isinstance(domain, RiskDifferenceDomainIR):
+        fail("unsupported_claim", "Global admissible sizes need a risk-difference domain.", span)
+    _check_point(analysis.value, target, analysis.span)
+    if domain.negligible_difference <= 0 or domain.maximum_negligible_rejection >= 1:
+        fail(
+            "domain",
+            "The global ceiling requires a positive negligible difference and a ceiling below 1.",
+            target.span,
+        )
+    ratio_arg = arguments.get("treatment_per_control")
+    ratio = ratio_arg.value if ratio_arg is not None and ratio_arg.value is not None else 1
+    if not 1 <= ratio <= MAX_RATIO:
+        fail("domain", f"treatment_per_control must be between 1 and {MAX_RATIO}.", span)
+    limit_arg = arguments.get("classification_limit")
+    maximum = MAX_PER_ARM // ratio
+    limit = limit_arg.value if limit_arg is not None and limit_arg.value is not None else maximum
+    if not 0 <= limit <= maximum:
+        fail("domain", f"classification_limit must be between 0 and {maximum}.", span)
+    return ClaimIR(
+        "sample_size",
+        SizingIR(GlobalCandidatesIR(analysis.value, ratio, limit), target.value, classify=True),
+        analysis.name or "<expression>",
+    )
 
 
 def _look_sizes(arguments: dict[str, LocatedValue], span: Span) -> LookCandidatesIR:

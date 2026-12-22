@@ -331,6 +331,24 @@ def result_parts(claim: dict, output: dict | None) -> list[str]:
     if kind == "interval":
         return ["coverage", "interval"]
     if kind in ("meets", "sample_size"):
+        if claim["subject"].get("claim") in {"admissible_range", "global_admissible_range"}:
+            parts = ["complete_range"]
+            statuses = {
+                row["result"]["status"] for row in (output or {}).get("classifications", [])
+            }
+            if claim["subject"].get("claim") == "global_admissible_range":
+                parts = ["complete_prefix", "global_ceiling"]
+            if "admissible" in statuses:
+                parts.append("admissible_candidates")
+            if "refuted" in statuses:
+                parts.append("refuted_candidates")
+            if (output or {}).get("minimum_admissible") is not None:
+                parts.append("minimum_admissible")
+            if (output or {}).get("maximum_admissible") is not None:
+                parts.append("maximum_admissible")
+            return parts
+        if "negligible_difference" in claim["subject"]["target"]["at"]:
+            return ["sizes", "typeI", "domain_power", "negligible_rejection"]
         parts = ["sizes", "power"]
         if claim["subject"].get("claim") == "smallest_in_range":
             parts.append("smaller")

@@ -373,6 +373,8 @@ DIAGNOSTICS = {
     ),
     "typeI_target_not_met": ("obligation", "The calculated Type I error exceeds the target."),
     "power_target_not_met": ("obligation", "The calculated power is below the target."),
+    "domain_bound_not_met": ("obligation", "An exact probability violates a uniform domain bound."),
+    "domain_bounds_undecided": ("obligation", "The subdivision did not settle a domain bound."),
     "no_feasible_candidate": ("obligation", "No design in the searched range meets the target."),
     "verification": ("obligation", "Lean could not establish the claim; the message says why."),
     "source_changed": ("obligation", "The file changed while it was being checked."),

@@ -113,8 +113,8 @@ for (const [family, names] of Object.entries({
   null: 'equal_proportions proportion_difference_at_most equal_means mean_difference_at_most mean_difference_at_least equal_survival no_effect no_association',
   family: 'bonferroni graphical fixed_sequence',
   run: 'verify calculate simulate',
-  planning: 'binomial_rates mean_difference hazard_ratio exponential_survival correlation slope odds_per_sd outcome_means risks outcome_prevalence exposure_prevalence discordant_pairs incidence_rates response_rate power_target equal_arm_sizes cluster_counts cluster_sizes cohort_sizes case_control_sizes total_sizes matched_sizes event_counts sample_sizes two_stage_designs',
-  claim: 'typeI familywise meets sample_size smallest_sample_size result binomial_result association_result matched_result rate_result two_stage_result confidence_interval difference_interval odds_ratio risk_ratio risk_difference prevalence_ratio prevalence_difference conditional_odds_ratio rate_ratio prevalence cumulative_incidence',
+  planning: 'binomial_rates risk_difference_domain mean_difference hazard_ratio exponential_survival correlation slope odds_per_sd outcome_means risks outcome_prevalence exposure_prevalence discordant_pairs incidence_rates response_rate power_target equal_arm_sizes cluster_counts cluster_sizes cohort_sizes case_control_sizes total_sizes matched_sizes event_counts sample_sizes two_stage_designs',
+  claim: 'typeI familywise meets sample_size smallest_sample_size admissible_sample_sizes global_admissible_sample_sizes result binomial_result association_result matched_result rate_result two_stage_result confidence_interval difference_interval odds_ratio risk_ratio risk_difference prevalence_ratio prevalence_difference conditional_odds_ratio rate_ratio prevalence cumulative_incidence',
   data: 'observe responses observed_table observed_pairs observed_events',
 })) for (const name of names.split(' ')) CALL_FAMILY[name] = family;
 const familyOfCall = call => CALL_FAMILY[call] || 'analysis';

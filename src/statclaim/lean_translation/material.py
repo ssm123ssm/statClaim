@@ -70,6 +70,29 @@ def interval_output(request, calculation: dict) -> dict:
 def plan_output(subject: dict, calculation: dict) -> dict:
     candidates = subject.get("candidates", {})
     analysis = subject.get("analysis", candidates.get("analysis", {}))
+    if subject.get("claim") in {"admissible_range", "global_admissible_range"}:
+        from statclaim.domain_planning import (
+            summarize_classifications,
+            summarize_global_classifications,
+        )
+
+        rows = calculation["classifications"]
+        keys = ["classifications", "minimum_admissible", "maximum_admissible"]
+        if subject["claim"] == "global_admissible_range":
+            first = calculation["first_excluded"]
+            summary = summarize_global_classifications(rows, first)
+            summary.update(
+                global_upper_bound=first - 1,
+                classification_limit=candidates["classification_limit"],
+            )
+            keys += ["first_excluded", "critical", "ceiling_method"]
+        else:
+            summary = summarize_classifications(rows)
+        if any(calculation.get(key) != value for key, value in summary.items()):
+            raise data.Outside(
+                "The reported range summary differs from its candidate classifications."
+            )
+        return {key: calculation[key] for key in keys}
     if "n_stage1" in calculation:
         rule = analysis.get("rule") or {
             "kind": "threshold",
@@ -103,12 +126,41 @@ def pairs_hint(n: int, alpha: Fraction) -> str:
     return f"⟨{list(lows)}, {list(highs)}⟩"
 
 
+def domain_hint(output: dict, analysis: dict, target: dict) -> str:
+    from statclaim.domain_planning import evaluate
+
+    point = target["at"]
+    bounds, thresholds, upper, lower = evaluate(
+        output["n_control"],
+        output["n_treatment"],
+        Fraction(analysis["alpha"]),
+        Fraction(point["negligible_difference"]),
+        Fraction(point["meaningful_difference"]),
+        Fraction(point["maximum_negligible_rejection"]),
+        Fraction(target["minimum_power"]),
+    )
+    if output.get("result", {}).get("status") == "refuted":
+        return f"⟨{list(bounds)}, {list(thresholds)}, [], []⟩"
+    return f"⟨{list(bounds)}, {list(thresholds)}, {list(upper.cells)}, {list(lower.cells)}⟩"
+
+
 def plan_hint(subject: dict, output: dict) -> str | None:
     candidates = subject.get("candidates", {})
     analysis = subject.get("analysis", candidates.get("analysis", {}))
     point = subject["target"]["at"]
     method = analysis.get("test")
     minimal = subject.get("claim") == "smallest_in_range"
+    if "negligible_difference" in point:
+        target = subject["target"]
+        if subject.get("claim") in {"admissible_range", "global_admissible_range"}:
+            hints = [
+                "⟨[], [], [], []⟩"
+                if row["result"]["status"] == "undecided"
+                else domain_hint(row, analysis, target)
+                for row in output["classifications"]
+            ]
+            return "[" + ",\n  ".join(hints) + "]"
+        return domain_hint(output, analysis, target)
     if method == "fisher":
         nc, nt = output["n_control"], output["n_treatment"]
         alpha = Fraction(analysis["alpha"])
@@ -185,7 +237,7 @@ def material(compiled, project: Path) -> tuple[list[dict | None], dict[int, str]
             calculated = _run_request(
                 replace(request, operation="calculate"), project, project, 120
             )
-            if calculated["decision"] == "target_met":
+            if calculated["decision"] in {"target_met", "range_classified"}:
                 output = plan_output(subject, calculated["calculation"])
                 hint = plan_hint(subject, output)
         reported.append(output)

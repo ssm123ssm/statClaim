@@ -117,6 +117,10 @@ def Request.canonical : Request → Bool
   | .planned name (.meets t) target _ => t.name == name && t.canonical && target.point.canonical
   | .planned name (.search t kind range) target _ =>
     t.name == name && t.canonical && kind.fits t range && target.point.canonical
+  | .planned name (.admissible t range) target _ =>
+    t.name == name && t.canonical && !range.minimal && target.point.canonical
+  | .planned name (.globalAdmissible t _) target _ =>
+    t.name == name && t.canonical && target.point.canonical
   | .planned _ (.stageSearch ..) target _ => target.point.canonical
 
 /-- A program in canonical form: every request and declaration is. Certificates decide
@@ -626,7 +630,7 @@ theorem PlanningPoint.agree {a b : PlanningPoint} (c₁ : a.canonical) (c₂ : b
   all_goals
     try (obtain ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ := association_keys c₂)
   all_goals try separate h ["p_control", "response_rate", "discordant", "rate_ratio",
-    "risk_exposed", "prevalence_exposed", "exposure_cases"]
+    "risk_exposed", "prevalence_exposed", "exposure_cases", "meaningful_difference"]
   all_goals
     same_object h as e
     simp at e
@@ -654,10 +658,41 @@ theorem Stages.ext' {a b : Stages} (h₁ : a.first = b.first) (h₂ : a.second =
     a = b := by
   cases a; cases b; simp_all
 
+@[simp] theorem DomainVerdict.form_inj {a b : DomainVerdict} : a.form = b.form ↔ a = b := by
+  refine ⟨fun h => ?_, (· ▸ rfl)⟩
+  cases a <;> cases b <;> simp only [DomainVerdict.form] at h
+  all_goals try separate h ["status", "constraint"]
+  all_goals try rfl
+  all_goals same_object h as e
+  all_goals simp at e
+  all_goals subst_vars
+  all_goals rfl
+
+@[simp] theorem DomainRow.form_inj {a b : DomainRow} : a.form = b.form ↔ a = b := by
+  refine ⟨fun h => ?_, (· ▸ rfl)⟩
+  unfold DomainRow.form at h
+  same_object h as e
+  simp at e
+  obtain ⟨hc, ht, hv⟩ := e
+  cases a with
+  | mk a v =>
+    cases b with
+    | mk b w =>
+      obtain rfl : a = b := FixedSampleDesign.ext_sizes hc ht
+      obtain rfl : v = w := hv
+      rfl
+
+@[simp] theorem DomainRow.list_form_inj {a b : List DomainRow} :
+    a.map DomainRow.form = b.map DomainRow.form ↔ a = b :=
+  list_map_inj fun _ _ h => DomainRow.form_inj.mp h
+
+@[simp] theorem CeilingMethod.name_inj {a b : CeilingMethod} : a.name = b.name ↔ a = b := by
+  cases a <;> cases b <;> simp [CeilingMethod.name]
+
 @[simp] theorem PlanSelection.form_inj {a b : PlanSelection} : a.form = b.form ↔ a = b := by
   refine ⟨fun h => ?_, (· ▸ rfl)⟩
   cases a <;> cases b <;> simp only [PlanSelection.form] at h <;>
-    (try separate h ["n_control", "critical_value", "n_stage1", "n"])
+    (try separate h ["n_control", "critical_value", "n_stage1", "n", "classifications", "first_excluded"])
   all_goals
     same_object h as e
     simp at e
@@ -820,6 +855,50 @@ theorem Request.agree {r₁ r₂ : Request} (c₁ : r₁.canonical) (c₂ : r₂
       have minimal : r₁.minimal = r₂.minimal := by
         cases h₁ : r₁.minimal <;> cases h₂ : r₂.minimal <;> simp_all
       rw [SearchRange.ext' low high ratio minimal, PlanningTarget.agree c₁.2 c₂.2 hg]
+    case admissible.admissible t₁ r₁ t₂ r₂ =>
+      simp only [Request.canonical, Bool.and_eq_true, beq_iff_eq, Bool.not_eq_true'] at c₁ c₂
+      same_object hs as e
+      obtain ⟨hc, hg⟩ := e
+      have hf := congrArg (Form.get "analysis") hc
+      simp only [SearchKind.form_analysis, Option.some.injEq] at hf
+      refine RAgree.of_test rfl rfl
+        (Test.agree t₁ t₂ c₁.1.1.2 c₂.1.1.2 (by rw [c₁.1.1.1, c₂.1.1.1]) hf) ?_
+      rintro rfl
+      obtain ⟨_, low, high, ratio⟩ := SearchKind.agree (k₁ := .arms) (k₂ := .arms) (by rfl) (by rfl) hc
+      rw [SearchRange.ext' low high ratio (c₁.1.2.trans c₂.1.2.symm), PlanningTarget.agree c₁.2 c₂.2 hg.2]
+    case globalAdmissible.globalAdmissible t₁ r₁ t₂ r₂ =>
+      simp only [Request.canonical, Bool.and_eq_true, beq_iff_eq] at c₁ c₂
+      same_object hs as e
+      obtain ⟨hc, hg⟩ := e
+      same_object hc as details
+      simp at details
+      obtain ⟨allocation, hf, limit⟩ := details
+      refine RAgree.of_test rfl rfl
+        (Test.agree t₁ t₂ c₁.1.2 c₂.1.2 (by rw [c₁.1.1, c₂.1.1]) hf) ?_
+      rintro rfl
+      have ratio := allocationString_injective allocation
+      have equal : r₁ = r₂ := by
+        cases r₁; cases r₂
+        simp_all
+      rw [equal, PlanningTarget.agree c₁.2 c₂.2 hg.2]
+    case globalAdmissible.search =>
+      same_object hs as e
+      split at e <;> simp at e
+    case search.globalAdmissible =>
+      same_object hs as e
+      split at e <;> simp at e
+    case globalAdmissible.admissible => separate hs ["claim"]
+    case admissible.globalAdmissible => separate hs ["claim"]
+    case globalAdmissible.stageSearch => separate hs ["claim"]
+    case stageSearch.globalAdmissible => separate hs ["claim"]
+    case admissible.search =>
+      same_object hs as e
+      split at e <;> simp at e
+    case search.admissible =>
+      same_object hs as e
+      split at e <;> simp at e
+    case admissible.stageSearch => separate hs ["claim"]
+    case stageSearch.admissible => separate hs ["claim"]
     case search.stageSearch =>
       same_object hs as e
       have := congrArg (Form.get "analysis") e.1

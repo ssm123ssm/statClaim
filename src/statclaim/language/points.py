@@ -39,6 +39,7 @@ from statclaim.language.ir import (
     RateAnalysisIR,
     RatesIR,
     ReestimationIR,
+    RiskDifferenceDomainIR,
     RisksIR,
     SlopeIR,
     TotalCandidatesIR,
@@ -266,6 +267,19 @@ def _skews(arguments: dict[str, LocatedValue]) -> tuple:
             )
         found.append(None if given is None else given.value)
     return tuple(found)
+
+
+def _risk_difference_domain(
+    arguments: dict[str, LocatedValue], span: Span
+) -> RiskDifferenceDomainIR:
+    negligible = _probability(arguments["negligible_difference"], "negligible_difference")
+    meaningful = _probability(arguments["meaningful_difference"], "meaningful_difference")
+    maximum = _probability(
+        arguments["maximum_negligible_rejection"], "maximum_negligible_rejection"
+    )
+    if negligible >= meaningful:
+        fail("domain", "The meaningful difference must exceed the negligible difference.", span)
+    return RiskDifferenceDomainIR(negligible, meaningful, maximum)
 
 
 def _power_target(arguments: dict[str, LocatedValue], span: Span) -> PowerTargetIR:

@@ -37,7 +37,17 @@ PARTS = {
     "tails": "the tail probabilities",
     "size": "the sample size",
     "sizes": "the arm sizes",
+    "complete_prefix": "every candidate in the enumerated prefix is listed exactly once",
+    "complete_range": "every candidate in the declared range is listed exactly once",
+    "admissible_candidates": "every admissible candidate satisfies all three bounds",
+    "refuted_candidates": "every refuted candidate has a checked violating parameter pair",
+    "global_ceiling": "every size above the certified global upper bound is inadmissible",
+    "minimum_admissible": "the minimum admissible size in the claim's scope",
+    "maximum_admissible": "the maximum admissible size in the claim's scope",
     "power": "the power at the planning point",
+    "typeI": "the Type I error bound over the null",
+    "domain_power": "the power lower bound throughout the meaningful domain",
+    "negligible_rejection": "the rejection ceiling throughout the negligible domain",
     "smaller": "that no smaller design meets the targets",
 }
 

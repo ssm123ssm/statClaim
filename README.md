@@ -188,6 +188,13 @@ interim looks can have every look's size searched freely, by a minimax or optima
 criterion, with O'Brien-Fleming or Pocock boundaries at each candidate's looks. See
 [study planning](docs/planning.md).
 
+One-sided Fisher designs can also require uniform power over clinically meaningful
+risk differences and bound rejection over negligible effects. The
+[global admissible size search](docs/planning.md#global-admissible-sizes)
+certifies an upper bound across all positive allocations at a fixed ratio and
+establishes the global minimum and maximum when the necessary classifications
+are settled.
+
 ## Supported methods
 
 Methods with guarantees proved in Lean:

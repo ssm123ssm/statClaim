@@ -621,6 +621,10 @@ def stage_rule(value: object) -> str:
 
 
 def planning_point(point: dict) -> str:
+    if "negligible_difference" in point:
+        keys = ("negligible_difference", "meaningful_difference", "maximum_negligible_rejection")
+        fields(point, set(keys), "A risk-difference domain")
+        return "(.riskDifference " + " ".join(probability(point[key]) for key in keys) + ")"
     if "p_control" in point:
         fields(point, {"p_control", "p_treatment"}, "A two-arm planning point")
         return f"(.arms ⟨{probability(point['p_control'])}, {probability(point['p_treatment'])}⟩)"
@@ -673,7 +677,48 @@ def planning_point(point: dict) -> str:
 def plan_selection(reported: dict | None) -> str:
     if reported is None:
         return "none"
-    if "n_stage1" in reported:
+    if "classifications" in reported:
+        r = fields(
+            reported,
+            {"classifications", "minimum_admissible", "maximum_admissible"},
+            "A classified design range",
+            {"first_excluded", "critical", "ceiling_method"},
+        )
+        rows = []
+        for row in r["classifications"]:
+            row = fields(row, {"n_control", "n_treatment", "result"}, "A classified candidate")
+            nc, nt = (count(row[key], "An arm size") for key in ("n_control", "n_treatment"))
+            result = row["result"]
+            status = result["status"]
+            if status in {"admissible", "undecided"}:
+                fields(result, {"status"}, "A candidate's classification")
+                verdict = f".{status}"
+            elif status == "refuted":
+                fields(result, {"status", "constraint", "p_control", "p_treatment"}, "A refutation")
+                constraint = {
+                    "negligible_rejection": "negligible",
+                    "meaningful_power": "meaningful",
+                }.get(result["constraint"])
+                if constraint is None:
+                    raise Outside("Unknown domain constraint in a refutation.")
+                verdict = (
+                    f".{constraint} ⟨{probability(result['p_control'])}, "
+                    f"{probability(result['p_treatment'])}⟩"
+                )
+            else:
+                raise Outside("Unknown candidate classification.")
+            rows.append(f"⟨⟨{nc}, {nt}, by decide, by decide⟩, {verdict}⟩")
+        if "first_excluded" in r:
+            method = {"exact_tail": "exactTail", "analytic": "analytic"}.get(r["ceiling_method"])
+            if method is None:
+                raise Outside("Unknown global ceiling method.")
+            selection = (
+                f".globalDomainRange {count(r['first_excluded'], 'First excluded size')} "
+                f"{count(r['critical'], 'Critical count')} .{method} [" + ", ".join(rows) + "]"
+            )
+        else:
+            selection = ".domainRange [" + ", ".join(rows) + "]"
+    elif "n_stage1" in reported:
         r = fields(reported, {"n_stage1", "n_stage2", "rule"}, "A selected two-stage design")
         first, second = (count(r[key], "A stage size") for key in ("n_stage1", "n_stage2"))
         selection = f".stages ⟨{first}, {second}⟩ {stage_rule(r['rule'])}"
@@ -724,7 +769,17 @@ def planning_query(name: str, kind: str, subject: dict) -> str:
             f".stageSearch {probability(candidates['null_rate'])} "
             f"{count(candidates['max_total'], 'A search limit')} {string(candidates['criterion'])}"
         )
-    if subject["claim"] not in {"smallest_in_range", "sufficient"}:
+    if subject["claim"] == "global_admissible_range":
+        fields(candidates, {"analysis", "allocation", "classification_limit"}, "A global search")
+        ratio = (
+            1
+            if candidates["allocation"] == "equal_arms"
+            else int(candidates["allocation"].removeprefix("1:"))
+        )
+        limit = count(candidates["classification_limit"], "A classification limit")
+        analysis = test(name, candidates["analysis"])
+        return f".globalAdmissible ({analysis}) ⟨{ratio}, by decide, {limit}⟩"
+    if subject["claim"] not in {"smallest_in_range", "sufficient", "admissible_range"}:
         raise Outside("The search must ask for a smallest or a sufficient size.")
     analysis = candidates["analysis"]
     ratio = 1
@@ -759,6 +814,10 @@ def planning_query(name: str, kind: str, subject: dict) -> str:
         f"⟨{count(low, 'A lower bound')}, {count(high, 'An upper bound')}, "
         f"{count(ratio, 'An allocation ratio')}, by decide, {boolean(minimal)}⟩"
     )
+    if subject["claim"] == "admissible_range":
+        if search != "arms":
+            raise Outside("An admissible range must search two-arm sizes.")
+        return f".admissible ({test(name, analysis)}) {bounds}"
     return f".search ({test(name, analysis)}) .{search} {bounds}"
 
 
@@ -880,16 +939,45 @@ def grade(claim: dict) -> str:
     return "conditional" if keys else "proved"
 
 
-def claim_theorem(index: int, hint: str | None = None) -> str:
+def claim_theorem(
+    index: int,
+    hint: str | None = None,
+    *,
+    classification_count: int | None = None,
+    global_classification: bool = False,
+) -> str:
     text = (
         f"theorem claim_{index} : program.Claim {index} :=\n"
         f"  {SEMANTICS}.Program.sound program contracts {index} (by decide +kernel)\n"
     )
     if hint is None:
         return text.rstrip()
+    checked = "(by decide +kernel)"
+    if classification_count is not None:
+        rows = [
+            f"        apply {SEMANTICS}.DomainRangePlan.checkRows_cons_of\n        · decide +kernel"
+            for _ in range(classification_count)
+        ]
+        checked = "\n".join(
+            [
+                "(by",
+                "      apply Bool.and_eq_true_iff.mpr",
+                "      constructor",
+                "      · decide +kernel",
+                "      ·",
+                *rows,
+                "        decide +kernel)",
+            ]
+        )
+        if global_classification:
+            checked = (
+                "(by\n      apply Bool.and_eq_true_iff.mpr\n      constructor\n"
+                "      · decide +kernel\n      ·"
+                + "\n".join("  " + line if line else line for line in checked[3:].split("\n"))
+            )
     return (
         "set_option maxRecDepth 100000 in\nset_option maxHeartbeats 20000000 in\n"
-        f"{text}    {hint} (by decide +kernel)"
+        f"{text}    {hint} {checked}"
     )
 
 
@@ -911,7 +999,22 @@ def claims(
     lines = [CONTRACTS, CANONICAL, ""]
     for index, claim in enumerate(verify_claims(program)):
         if index not in omitted and ready(claim, reported, index):
-            lines.append(claim_theorem(index, (hints or {}).get(index)))
+            output = reported[index] if reported is not None else None
+            classification_count = (
+                len(output["classifications"])
+                if output is not None
+                and claim["subject"].get("claim") in {"admissible_range", "global_admissible_range"}
+                else None
+            )
+            lines.append(
+                claim_theorem(
+                    index,
+                    (hints or {}).get(index),
+                    classification_count=classification_count,
+                    global_classification=claim["subject"].get("claim")
+                    == "global_admissible_range",
+                )
+            )
     return "\n".join(lines) + "\n"
 
 

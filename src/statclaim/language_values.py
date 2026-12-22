@@ -101,6 +101,14 @@ class PlanningDetails:
         return thaw(self.record)
 
 
+class DomainRangeDetails(PlanningDetails):
+    """Candidate classifications, extrema and optional global upper bound."""
+
+    @property
+    def classifications(self):
+        return tuple(thaw(row) for row in self.record["classifications"])
+
+
 class LooksPowerDetails(PlanningDetails):
     """Exact power of Fisher's test at interim looks: stopping at each look, the expected size."""
 

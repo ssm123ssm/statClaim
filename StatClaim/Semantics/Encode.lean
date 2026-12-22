@@ -175,6 +175,10 @@ the treatment or exposed one first, as their names sort. -/
 def PlanningPoint.form : PlanningPoint → Form
   | .arms point => .object [("p_control", some (.prob point.control)),
       ("p_treatment", some (.prob point.treatment))]
+  | .riskDifference negligible meaningful maximumNegligible => .object [
+      ("maximum_negligible_rejection", some (.prob maximumNegligible)),
+      ("meaningful_difference", some (.prob meaningful)),
+      ("negligible_difference", some (.prob negligible))]
   | .response r => .object [("response_rate", some (.prob r))]
   | .association first second point exposed => .object [("exposed_share", exposed.map .prob),
       (second, some (.prob point.treatment)), (first, some (.prob point.control))]
@@ -188,9 +192,37 @@ def PlanningTarget.form (target : PlanningTarget) : Form :=
   .object [("at", some target.point.form), ("maximum_typeI", some (.prob target.error)),
     ("minimum_power", some (.prob target.power))]
 
+def DomainVerdict.form : DomainVerdict → Form
+  | .admissible => .object [("status", some (.str "admissible"))]
+  | .undecided => .object [("status", some (.str "undecided"))]
+  | .negligible point => .object [("constraint", some (.str "negligible_rejection")),
+      ("p_control", some (.prob point.control)), ("p_treatment", some (.prob point.treatment)),
+      ("status", some (.str "refuted"))]
+  | .meaningful point => .object [("constraint", some (.str "meaningful_power")),
+      ("p_control", some (.prob point.control)), ("p_treatment", some (.prob point.treatment)),
+      ("status", some (.str "refuted"))]
+
+def DomainRow.form (row : DomainRow) : Form :=
+  .object [("n_control", some (.nat row.sizes.nControl)),
+    ("n_treatment", some (.nat row.sizes.nTreatment)), ("result", some row.verdict.form)]
+
+def CeilingMethod.name : CeilingMethod → String
+  | .exactTail => "exact_tail"
+  | .analytic => "analytic"
+
 def PlanSelection.form : PlanSelection → Form
   | .arms sizes => .object [("n_control", some (.nat sizes.nControl)),
       ("n_treatment", some (.nat sizes.nTreatment))]
+  | .domainRange rows => .object [("classifications", some (.arr (rows.map DomainRow.form))),
+      ("maximum_admissible", some ((DomainRow.firstAdmissible rows.reverse).map Form.nat |>.getD .null)),
+      ("minimum_admissible", some ((DomainRow.firstAdmissible rows).map Form.nat |>.getD .null))]
+  | .globalDomainRange n k method rows => .object [
+      ("ceiling_method", some (.str method.name)),
+      ("classifications", some (.arr (rows.map DomainRow.form))),
+      ("critical", some (.nat k)),
+      ("first_excluded", some (.nat n)),
+      ("maximum_admissible", some ((DomainRow.globalMaximum rows n).map Form.nat |>.getD .null)),
+      ("minimum_admissible", some ((DomainRow.firstAdmissible rows).map Form.nat |>.getD .null))]
   | .oneSample n critical => .object [("critical_value", some (.nat critical)), ("n", some (.nat n))]
   | .count n => .object [("n", some (.nat n))]
   | .stages sizes rule => .object [("n_stage1", some (.nat sizes.first)),
@@ -226,6 +258,12 @@ def PlanQuery.form (q : PlanQuery) (target : PlanningTarget) : String × Form :=
   | .search t kind range => ("sample_size", .object [("candidates", some (kind.form t range)),
       ("claim", some (.str (if range.minimal then "smallest_in_range" else "sufficient"))),
       ("target", some target.form)])
+  | .admissible t range => ("sample_size", .object [("candidates", some (SearchKind.arms.form t range)),
+      ("claim", some (.str "admissible_range")), ("target", some target.form)])
+  | .globalAdmissible t s => ("sample_size", .object [
+      ("candidates", some (.object [("allocation", some (.str (allocationString s.ratio))),
+        ("analysis", some t.form), ("classification_limit", some (.nat s.limit))])),
+      ("claim", some (.str "global_admissible_range")), ("target", some target.form)])
   | .stageSearch reference maxTotal criterion => ("sample_size", .object [
       ("candidates", some (.object [("criterion", some (.str criterion)),
         ("design", some (.str "two_stage_threshold")), ("max_total", some (.nat maxTotal)),

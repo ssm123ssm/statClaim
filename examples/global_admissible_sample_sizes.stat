@@ -1,0 +1,19 @@
+# Illustrative thresholds chosen to show the gaps of a discrete test.
+use models.two_arm_binomial
+use sampling
+use tests.fisher
+use planning
+
+let study = two_arm_binomial(n_control=10, n_treatment=10)
+let design = fixed(model=study)
+let null = proportion_difference_at_most(model=study, value=0)
+let analysis = fisher_one_sided(design=design, null=null, alpha=1/20)
+let domain = risk_difference_domain(
+    negligible_difference=1/5,
+    meaningful_difference=3/4,
+    maximum_negligible_rejection=1/4,
+)
+let target = power_target(at=domain, minimum=3/4, maximum_typeI=1/20)
+let claim = global_admissible_sample_sizes(analysis=analysis, target=target)
+let assessed = calculate(claim)
+let checked = verify(claim)

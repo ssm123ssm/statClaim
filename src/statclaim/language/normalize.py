@@ -38,6 +38,7 @@ from statclaim.language.ir import (
     FamilyIR,
     FeasibilityIR,
     FieldIR,
+    GlobalCandidatesIR,
     GroupCandidatesIR,
     HazardRatioIR,
     HypothesisIR,
@@ -74,6 +75,7 @@ from statclaim.language.ir import (
     RateResultIR,
     RatesIR,
     ReestimationIR,
+    RiskDifferenceDomainIR,
     RisksIR,
     RuleIR,
     SequentialIR,
@@ -348,6 +350,12 @@ def normalize(value: object) -> object:
                 "control_successes": control,
                 "treatment_successes": treatment,
             }
+        case RiskDifferenceDomainIR(negligible, meaningful, maximum):
+            return {
+                "negligible_difference": str(negligible),
+                "meaningful_difference": str(meaningful),
+                "maximum_negligible_rejection": str(maximum),
+            }
         case RatesIR(p_control=control, p_treatment=treatment, icc=icc):
             point: dict[str, object] = {"p_control": str(control), "p_treatment": str(treatment)}
             point = point if icc is None else {**point, "icc": str(icc)}
@@ -537,6 +545,12 @@ def normalize(value: object) -> object:
                 "min_cluster_size": low,
                 "max_cluster_size": high,
             }
+        case GlobalCandidatesIR(analysis=analysis, ratio=ratio, classification_limit=limit):
+            return {
+                "analysis": normalize(analysis),
+                "allocation": "equal_arms" if ratio == 1 else f"1:{ratio}",
+                "classification_limit": limit,
+            }
         case CandidatesIR(analysis=analysis, min_per_arm=low, max_per_arm=high, ratio=ratio):
             return {
                 "analysis": normalize(analysis),
@@ -544,11 +558,15 @@ def normalize(value: object) -> object:
                 "min_per_arm": low,
                 "max_per_arm": high,
             }
-        case SizingIR(candidates=candidates, target=target, minimal=minimal):
+        case SizingIR(candidates=candidates, target=target, minimal=minimal, classify=classify):
             return {
                 "candidates": normalize(candidates),
                 "target": normalize(target),
-                "claim": "smallest_in_range" if minimal else "sufficient",
+                "claim": "global_admissible_range"
+                if isinstance(candidates, GlobalCandidatesIR)
+                else "admissible_range"
+                if classify
+                else ("smallest_in_range" if minimal else "sufficient"),
             }
         case ClaimIR(kind=kind, subject=subject, name=name):
             return {"kind": kind, "subject_name": name, "subject": normalize(subject)}

@@ -157,6 +157,12 @@ def inspect_planning(request: RequestIR) -> dict:
     """Describe a planning claim from its declaration, without calculating. The analysis's
     kind chooses the description: see plan_kinds.KINDS."""
     subject = request.claim.subject
+    from statclaim.language.ir import RiskDifferenceDomainIR
+
+    if isinstance(subject.target.at, RiskDifferenceDomainIR):
+        from statclaim.domain_planning import describe
+
+        return describe(subject)
     if request.operation == "simulate":
         return simulated_planning.describe(subject, request.settings)
     return resolve(kind_of(planned_analysis(subject)).describe)(subject, request)

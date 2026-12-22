@@ -40,6 +40,7 @@ from statclaim.derivations import (
     CITED_NOT_ESTABLISHED,
     COMPOSED_NOT_ESTABLISHED,
     DECLARED_NOT_ESTABLISHED,
+    DOMAIN_ASSUMPTION,
     FAMILY_ASSUMPTIONS,
     NOT_ESTABLISHED,
     ONE_SAMPLE_ASSUMPTIONS,
@@ -258,6 +259,13 @@ def _two_stage_expectations(name: str, analysis: dict) -> list[tuple[str, dict, 
 
 
 def _search_valid(search: dict, arm_limit: int = PER_ARM_LIMIT) -> bool:
+    if "classification_limit" in search:
+        ratio = 1 if search["allocation"] == "equal_arms" else int(search["allocation"][2:])
+        return (
+            1 <= ratio <= RATIO_LIMIT
+            and _whole(search["classification_limit"], 0)
+            and search["classification_limit"] * ratio <= arm_limit
+        )
     if "max_per_arm" in search:
         ratio = (
             1 if search["allocation"] == "equal_arms" else int(search["allocation"].split(":")[1])
@@ -1450,44 +1458,60 @@ def _planning_expected(derivation: dict) -> tuple[list[tuple], list[tuple], tupl
         assumptions = TWO_STAGE_ASSUMPTIONS
     two_arm = analysis is not None and analysis["test"] == "fisher"
     point = target["at"]
-    kind = "two_arm" if two_arm else "single_arm"
-    steps.append(
-        (
-            "planning-point",
-            {"subject": name, "analysis": kind, "point": point},
-            ("p_control" in point and "p_treatment" in point) == two_arm
-            and ("response_rate" in point) != two_arm,
-            (),
+    if "negligible_difference" in point:
+        negligible = Fraction(point["negligible_difference"])
+        meaningful = Fraction(point["meaningful_difference"])
+        steps.append(
+            (
+                "risk-difference-domain",
+                {"subject": name, "domain": point},
+                two_arm
+                and analysis.get("alternative") == "greater"
+                and 0 <= negligible < meaningful <= 1
+                and _probability(point["maximum_negligible_rejection"]),
+                (),
+            )
         )
-    )
-    used.append(len(steps) - 1)
-    if "p_control" in point:
-        facts = {
-            "subject": name,
-            "p_control": point["p_control"],
-            "p_treatment": point["p_treatment"],
-            "null": "p_treatment = p_control",
-        }
-        outside = Fraction(point["p_control"]) != Fraction(point["p_treatment"])
-        kind = analysis.get("alternative", "two_sided") if two_arm else "two_sided"
-        gap = Fraction(point["p_treatment"]) - Fraction(point["p_control"])
-        if kind == "greater":
-            facts["null"] = "p_treatment <= p_control"
-            outside = gap > 0
-        elif kind == "margin":
-            facts["null"] = f"p_treatment - p_control <= {analysis['null']['value']}"
-            outside = gap > Fraction(analysis["null"]["value"])
+        used.append(len(steps) - 1)
     else:
-        null_rate = search["null_rate"] if analysis is None else analysis["null_rate"]
-        facts = {
-            "subject": name,
-            "rate": point["response_rate"],
-            "null_rate": null_rate,
-            "null": f"response rate <= {null_rate}",
-        }
-        outside = Fraction(point["response_rate"]) > Fraction(null_rate)
-    steps.append(("alternative", facts, outside, ()))
-    used.append(len(steps) - 1)
+        kind = "two_arm" if two_arm else "single_arm"
+        steps.append(
+            (
+                "planning-point",
+                {"subject": name, "analysis": kind, "point": point},
+                ("p_control" in point and "p_treatment" in point) == two_arm
+                and ("response_rate" in point) != two_arm,
+                (),
+            )
+        )
+        used.append(len(steps) - 1)
+        if "p_control" in point:
+            facts = {
+                "subject": name,
+                "p_control": point["p_control"],
+                "p_treatment": point["p_treatment"],
+                "null": "p_treatment = p_control",
+            }
+            outside = Fraction(point["p_control"]) != Fraction(point["p_treatment"])
+            kind = analysis.get("alternative", "two_sided") if two_arm else "two_sided"
+            gap = Fraction(point["p_treatment"]) - Fraction(point["p_control"])
+            if kind == "greater":
+                facts["null"] = "p_treatment <= p_control"
+                outside = gap > 0
+            elif kind == "margin":
+                facts["null"] = f"p_treatment - p_control <= {analysis['null']['value']}"
+                outside = gap > Fraction(analysis["null"]["value"])
+        else:
+            null_rate = search["null_rate"] if analysis is None else analysis["null_rate"]
+            facts = {
+                "subject": name,
+                "rate": point["response_rate"],
+                "null_rate": null_rate,
+                "null": f"response rate <= {null_rate}",
+            }
+            outside = Fraction(point["response_rate"]) > Fraction(null_rate)
+        steps.append(("alternative", facts, outside, ()))
+        used.append(len(steps) - 1)
     minimum, maximum = target["minimum_power"], target["maximum_typeI"]
     steps.append(
         (
@@ -1504,6 +1528,37 @@ def _planning_expected(derivation: dict) -> tuple[list[tuple], list[tuple], tupl
             ("search-range", {"subject": name, "search": bounds}, _search_valid(bounds), ())
         )
         used.append(len(steps) - 1)
+    if subject.get("claim") == "global_admissible_range":
+        steps.append(
+            (
+                "global-admissible-range",
+                {"subject": name},
+                search is not None
+                and "classification_limit" in search
+                and _search_valid(bounds)
+                and two_arm
+                and analysis.get("alternative") == "greater"
+                and Fraction(point["negligible_difference"]) > 0
+                and Fraction(point["maximum_negligible_rejection"]) < 1,
+                (),
+            )
+        )
+        used.append(len(steps) - 1)
+    if subject.get("claim") == "admissible_range":
+        steps.append(
+            (
+                "admissible-range",
+                {"subject": name},
+                search is not None
+                and "allocation" in search
+                and _search_valid(bounds)
+                and two_arm
+                and analysis.get("alternative") == "greater"
+                and "negligible_difference" in point,
+                (),
+            )
+        )
+        used.append(len(steps) - 1)
     steps.append(("planning-contract", {"subject": name}, True, tuple(used)))
     obligations = []
     if two_arm:
@@ -1515,7 +1570,14 @@ def _planning_expected(derivation: dict) -> tuple[list[tuple], list[tuple], tupl
             )
         )
         obligations.append(_sampling_expectation(inner, analysis))
-    return steps, obligations, (*assumptions, PLANNING_POINT_ASSUMPTION)
+    return (
+        steps,
+        obligations,
+        (
+            *assumptions,
+            DOMAIN_ASSUMPTION if "negligible_difference" in point else PLANNING_POINT_ASSUMPTION,
+        ),
+    )
 
 
 def _sizes(model: dict) -> dict:

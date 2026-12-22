@@ -56,6 +56,7 @@ from statclaim.language.ir import (
     RateIR,
     RatesIR,
     ReestimationIR,
+    RiskDifferenceDomainIR,
     RisksIR,
     SequentialIR,
     SingleProportionIR,
@@ -416,6 +417,20 @@ def _check_cited_association_point(
 def _check_point(analysis: PlannableIR, target: LocatedValue, where: Span) -> None:
     """The planning point must belong to the analysis's parameter space, outside its null."""
     point = target.value.at
+    if isinstance(point, RiskDifferenceDomainIR):
+        if not isinstance(analysis, AnalysisIR) or analysis.alternative != "greater":
+            fail(
+                "unsupported_claim",
+                "Risk-difference domains require the one-sided Fisher test.",
+                where,
+            )
+        if target.value.nulls is not None or target.value.rejecting is not None:
+            fail(
+                "planning_point",
+                "Risk-difference domains determine the parameter sets directly.",
+                target.span,
+            )
+        return
     if isinstance(analysis, ReestimationIR):
         _check_reestimation_point(analysis, target)
         _check_cited_point(analysis.analysis, target, where)

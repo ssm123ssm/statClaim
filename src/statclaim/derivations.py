@@ -30,6 +30,7 @@ from statclaim.language import (
     CountCandidatesIR,
     FamilyIR,
     FeasibilityIR,
+    GlobalCandidatesIR,
     GroupCandidatesIR,
     ObservationalStudyIR,
     OneArmCandidatesIR,
@@ -38,7 +39,9 @@ from statclaim.language import (
     ProgramIR,
     RatesIR,
     ReestimationIR,
+    RiskDifferenceDomainIR,
     SequentialIR,
+    SizingIR,
     TotalCandidatesIR,
     TwoStageAnalysisIR,
     cited_formula,
@@ -304,6 +307,20 @@ RULES = {
         "The planning point lies outside the analysis's null.",
         "{subject}: the planning point lies outside the null ({null}).",
     ),
+    "risk-difference-domain": Rule(
+        "The one-sided Fisher analysis has disjoint negligible and meaningful risk-difference "
+        "domains and a valid rejection ceiling.",
+        "{subject}: the risk-difference domains are disjoint and the ceiling is valid.",
+    ),
+    "global-admissible-range": Rule(
+        "A positive negligible difference and a ceiling below one permit global exclusion.",
+        "{subject}: the targets permit a global sample-size ceiling.",
+    ),
+    "admissible-range": Rule(
+        "The search classifies the full finite range of two-arm sizes "
+        "against a risk-difference target.",
+        "{subject}: each size in the declared range is subject to a classification.",
+    ),
     "target-range": Rule(
         "The required power is in (0, 1] and the error bound is in [0, 1].",
         "{subject}: the power {minimum} and error bound {maximum_typeI} are valid targets.",
@@ -452,6 +469,7 @@ TWO_STAGE_ASSUMPTIONS = (
     "and are followed exactly.",
 )
 PLANNING_POINT_ASSUMPTION = "The planning point is an input for planning, not an established fact."
+DOMAIN_ASSUMPTION = "The declared risk differences specify continuous planning domains."
 CITED_NOT_ESTABLISHED = (
     "The guarantee below is cited from the literature and holds only under the listed "
     "assumptions. It is not proved here or in Lean."
@@ -1658,6 +1676,7 @@ def derive_exact_planning(name: str, claim: ClaimIR, analysis) -> Derivation:
     analysis = subject.analysis if search is None else None
     searches = (
         CandidatesIR,
+        GlobalCandidatesIR,
         ClusterCandidatesIR,
         OneArmCandidatesIR,
         GroupCandidatesIR,
@@ -1682,32 +1701,39 @@ def derive_exact_planning(name: str, claim: ClaimIR, analysis) -> Derivation:
         assumptions = TWO_STAGE_ASSUMPTIONS
     two_arm = isinstance(analysis, AnalysisIR)
     point = normalize(target.at)
-    used.append(
-        builder.apply(
-            "planning-point",
-            {"subject": name, "analysis": "two_arm" if two_arm else "single_arm", "point": point},
-        )
-    )
-    if isinstance(target.at, RatesIR):
-        facts = {
-            "subject": name,
-            "p_control": str(target.at.p_control),
-            "p_treatment": str(target.at.p_treatment),
-            "null": {
-                "two_sided": "p_treatment = p_control",
-                "greater": "p_treatment <= p_control",
-                "margin": f"p_treatment - p_control <= {analysis.hypothesis.value}",
-            }[analysis.alternative],
-        }
+    if isinstance(target.at, RiskDifferenceDomainIR):
+        used.append(builder.apply("risk-difference-domain", {"subject": name, "domain": point}))
     else:
-        null_rate = search.null_rate if analysis is None else analysis.null_rate
-        facts = {
-            "subject": name,
-            "rate": str(target.at.value),
-            "null_rate": str(null_rate),
-            "null": f"response rate <= {null_rate}",
-        }
-    used.append(builder.apply("alternative", facts))
+        used.append(
+            builder.apply(
+                "planning-point",
+                {
+                    "subject": name,
+                    "analysis": "two_arm" if two_arm else "single_arm",
+                    "point": point,
+                },
+            )
+        )
+        if isinstance(target.at, RatesIR):
+            facts = {
+                "subject": name,
+                "p_control": str(target.at.p_control),
+                "p_treatment": str(target.at.p_treatment),
+                "null": {
+                    "two_sided": "p_treatment = p_control",
+                    "greater": "p_treatment <= p_control",
+                    "margin": f"p_treatment - p_control <= {analysis.hypothesis.value}",
+                }[analysis.alternative],
+            }
+        else:
+            null_rate = search.null_rate if analysis is None else analysis.null_rate
+            facts = {
+                "subject": name,
+                "rate": str(target.at.value),
+                "null_rate": str(null_rate),
+                "null": f"response rate <= {null_rate}",
+            }
+        used.append(builder.apply("alternative", facts))
     used.append(
         builder.apply(
             "target-range",
@@ -1721,6 +1747,13 @@ def derive_exact_planning(name: str, claim: ClaimIR, analysis) -> Derivation:
     if search is not None:
         bounds = {key: value for key, value in normalize(search).items() if key != "analysis"}
         used.append(builder.apply("search-range", {"subject": name, "search": bounds}))
+    if isinstance(subject, SizingIR) and subject.classify:
+        rule = (
+            "global-admissible-range"
+            if isinstance(search, GlobalCandidatesIR)
+            else "admissible-range"
+        )
+        used.append(builder.apply(rule, {"subject": name}))
     final = builder.apply("planning-contract", {"subject": name}, tuple(used))
     if two_arm:
         builder.settle(
@@ -1738,7 +1771,12 @@ def derive_exact_planning(name: str, claim: ClaimIR, analysis) -> Derivation:
         f"planning/{claim.kind}",
         builder.steps[final].conclusion,
         tuple(builder.steps),
-        (*assumptions, PLANNING_POINT_ASSUMPTION),
+        (
+            *assumptions,
+            DOMAIN_ASSUMPTION
+            if isinstance(target.at, RiskDifferenceDomainIR)
+            else PLANNING_POINT_ASSUMPTION,
+        ),
         tuple(builder.obligations),
         normalize(claim),
     )

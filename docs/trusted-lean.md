@@ -20,7 +20,7 @@ parser and elaborator are trusted; see [certificates](certificates.md).
 out of date: a change to a trusted file changes its line count here, so it shows in
 review. Run `uv run python scripts/check_trusted_lean.py` after a reviewed change.
 
-Trusted in full: 2456 lines. Definitions trusted, with proofs Lean checks: 10967 lines. Proofs only: 1914 lines.
+Trusted in full: 2548 lines. Definitions trusted, with proofs Lean checks: 11905 lines. Proofs only: 1993 lines.
 
 | File | What is trusted | Lines |
 | --- | --- | ---: |
@@ -42,12 +42,15 @@ Trusted in full: 2456 lines. Definitions trusted, with proofs Lean checks: 10967
 | `StatClaim/Interface/Premises.lean` | Definitions trusted; Lean checks the proofs | 108 |
 | `StatClaim/Methods/BinomialExactOneSided.lean` | Definitions trusted; Lean checks the proofs | 67 |
 | `StatClaim/Methods/BinomialTwoSided.lean` | Definitions trusted; Lean checks the proofs | 125 |
+| `StatClaim/Methods/DomainPlanning.lean` | Definitions trusted; Lean checks the proofs | 159 |
+| `StatClaim/Methods/DomainRange.lean` | Definitions trusted; Lean checks the proofs | 230 |
 | `StatClaim/Methods/EqualProportions.lean` | Definitions trusted; Lean checks the proofs | 122 |
 | `StatClaim/Methods/Exact.lean` | Definitions trusted; Lean checks the proofs | 662 |
 | `StatClaim/Methods/FarringtonManning.lean` | Definitions trusted; Lean checks the proofs | 82 |
-| `StatClaim/Methods/Fisher.lean` | Definitions trusted; Lean checks the proofs | 238 |
+| `StatClaim/Methods/Fisher.lean` | Definitions trusted; Lean checks the proofs | 251 |
 | `StatClaim/Methods/FisherExact.lean` | Definitions trusted; Lean checks the proofs | 149 |
 | `StatClaim/Methods/FixedRate.lean` | Definitions trusted; Lean checks the proofs | 82 |
+| `StatClaim/Methods/GlobalDomainRange.lean` | Definitions trusted; Lean checks the proofs | 202 |
 | `StatClaim/Methods/LikelihoodRatio.lean` | Definitions trusted; Lean checks the proofs | 77 |
 | `StatClaim/Methods/McNemar.lean` | Definitions trusted; Lean checks the proofs | 76 |
 | `StatClaim/Methods/McNemarAsymptotic.lean` | Definitions trusted; Lean checks the proofs | 72 |
@@ -67,12 +70,13 @@ Trusted in full: 2456 lines. Definitions trusted, with proofs Lean checks: 10967
 | `StatClaim/Modules/BinomialPower.lean` | Definitions trusted; Lean checks the proofs | 244 |
 | `StatClaim/Modules/Bonferroni.lean` | Definitions trusted; Lean checks the proofs | 70 |
 | `StatClaim/Modules/Composition.lean` | Definitions trusted; Lean checks the proofs | 114 |
-| `StatClaim/Modules/DifferenceTest.lean` | Definitions trusted; Lean checks the proofs | 222 |
+| `StatClaim/Modules/DifferenceTest.lean` | Definitions trusted; Lean checks the proofs | 346 |
 | `StatClaim/Modules/FarringtonManning.lean` | Definitions trusted; Lean checks the proofs | 330 |
 | `StatClaim/Modules/Fisher.lean` | Definitions trusted; Lean checks the proofs | 81 |
 | `StatClaim/Modules/FisherComputation.lean` | Definitions trusted; Lean checks the proofs | 75 |
 | `StatClaim/Modules/FisherFamily.lean` | Definitions trusted; Lean checks the proofs | 94 |
 | `StatClaim/Modules/FisherFamilyN.lean` | Definitions trusted; Lean checks the proofs | 65 |
+| `StatClaim/Modules/FisherGlobalCeiling.lean` | Definitions trusted; Lean checks the proofs | 210 |
 | `StatClaim/Modules/FisherOneSided.lean` | Definitions trusted; Lean checks the proofs | 339 |
 | `StatClaim/Modules/FisherPower.lean` | Definitions trusted; Lean checks the proofs | 253 |
 | `StatClaim/Modules/FisherRegion.lean` | Definitions trusted; Lean checks the proofs | 89 |
@@ -90,17 +94,17 @@ Trusted in full: 2456 lines. Definitions trusted, with proofs Lean checks: 10967
 | `StatClaim/Modules/Wald.lean` | Definitions trusted; Lean checks the proofs | 238 |
 | `StatClaim/Modules/WaldBound.lean` | Definitions trusted; Lean checks the proofs | 528 |
 | `StatClaim/Semantics/Contracts.lean` | Trusted in full | 216 |
-| `StatClaim/Semantics/Encode.lean` | Trusted in full | 307 |
+| `StatClaim/Semantics/Encode.lean` | Trusted in full | 345 |
 | `StatClaim/Semantics/Grades.lean` | Trusted in full | 50 |
 | `StatClaim/Semantics/Injective.lean` | Not trusted: Lean checks these proofs |  |
 | `StatClaim/Semantics/Intervals.lean` | Definitions trusted; Lean checks the proofs | 306 |
-| `StatClaim/Semantics/Meaning.lean` | Trusted in full | 439 |
+| `StatClaim/Semantics/Meaning.lean` | Trusted in full | 444 |
 | `StatClaim/Semantics/Soundness.lean` | Not trusted: Lean checks these proofs |  |
-| `StatClaim/Semantics/Syntax.lean` | Trusted in full | 111 |
+| `StatClaim/Semantics/Syntax.lean` | Trusted in full | 113 |
 | `StatClaim/Semantics/Theorems.lean` | Not trusted: Lean checks these proofs |  |
 | `StatClaim/Spec/Checked.lean` | Definitions trusted; Lean checks the proofs | 133 |
 | `StatClaim/Spec/Contracts.lean` | Trusted in full | 77 |
-| `StatClaim/Spec/Data.lean` | Trusted in full | 269 |
+| `StatClaim/Spec/Data.lean` | Trusted in full | 316 |
 | `StatClaim/Spec/Form.lean` | Trusted in full | 143 |
 | `StatClaim/Spec/FormLemmas.lean` | Not trusted: Lean checks these proofs |  |
 | `StatClaim/Spec/Method.lean` | Trusted in full | 164 |

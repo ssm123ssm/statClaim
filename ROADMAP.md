@@ -122,6 +122,13 @@
   Poisson, conditional logistic and Poisson regressions, Spearman's correlation, linear
   regression on a yes-or-no exposure, and the survey tests through the design effect.
 
+- Uniform power and rejection bounds over continuous risk-difference domains for
+  the one-sided Fisher test, with Lean-checked sufficient sample-size searches.
+  Exhaustive finite searches classify each candidate with proofs of admissibility
+  or exact refutations, retain undecided candidates, and certify justified extrema.
+  Global searches derive a finite ceiling from the negligible-effect constraint
+  at fixed integer allocation and certify extrema over all positive sizes.
+
 ## Direction
 
 Common trial methods with continuous or large-sample guarantees will be added as

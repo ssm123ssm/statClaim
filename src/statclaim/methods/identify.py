@@ -57,6 +57,11 @@ RECOGNISED = [
     (r"null that treatment changes no participant's outcome", "bound_under_null", "scope"),
     (r"posterior rule is the binomial-sum form", "posterior_closed_form", "unproved_step"),
     (r"planning point", "planning_point_is_input", "scope"),
+    (
+        r"^The declared risk differences specify continuous planning domains",
+        "risk_difference_domain",
+        "scope",
+    ),
     (r"joint sampling law is a probability law", "common_probability_law", "sampling"),
     (r"^Each endpoint null is", "bound_under_null", "scope"),
     (r"^The null hypothesis is|^The error bound is under the null", "bound_under_null", "scope"),

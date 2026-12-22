@@ -182,6 +182,10 @@ OBJECT_CLASSES = {
         "Core statistical objects",
         "A family, sequence or graph of analyses and other combinations; the members are assumed.",
     ),
+    "RiskDifferenceDomain": (
+        "Planning objects",
+        "Continuous negligible and meaningful risk-difference domains with a rejection ceiling.",
+    ),
     "Rates": ("Planning objects", "Planning point for two arms; an input, not a fact."),
     "Rate": ("Planning objects", "Planning point for a single response rate."),
     "MeanDifference": (
@@ -318,6 +322,10 @@ OBJECT_CLASSES = {
     "PlanningDetails": (
         "Evidence and inspection",
         "Calculated sizes, power and target components; not proof evidence.",
+    ),
+    "DomainRangeDetails": (
+        "Evidence and inspection",
+        "Classifications, contiguous ranges, extrema and global upper bound when available.",
     ),
     "OneSampleDetails": (
         "Evidence and inspection",

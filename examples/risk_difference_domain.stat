@@ -1,0 +1,23 @@
+# Illustrative constraints over all pairs of independent binomial response rates.
+use models.two_arm_binomial
+use sampling
+use tests.fisher
+use planning
+let study = two_arm_binomial(n_control=20, n_treatment=20)
+let design = fixed(model=study)
+let null = proportion_difference_at_most(model=study, value=0)
+let analysis = fisher_one_sided(design=design, null=null, alpha=1/20)
+# These illustrative thresholds are deliberately far apart to keep the example small.
+let domain = risk_difference_domain(
+    negligible_difference=1/20,
+    meaningful_difference=3/5,
+    maximum_negligible_rejection=1/10,
+)
+let target = power_target(at=domain, minimum=4/5, maximum_typeI=1/20)
+let feasibility = meets(analysis=analysis, target=target)
+let assessed = calculate(feasibility)
+let checked = verify(feasibility)
+let sizes = equal_arm_sizes(analysis=analysis, min_per_arm=5, max_per_arm=20)
+let sizing_claim = sample_size(candidates=sizes, target=target)
+let recommendation = calculate(sizing_claim)
+let sizing = verify(sizing_claim)

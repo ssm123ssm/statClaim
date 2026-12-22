@@ -24,6 +24,7 @@ public import StatClaim.Modules.Fisher
 public import StatClaim.Modules.FisherComputation
 public import StatClaim.Modules.FisherFamily
 public import StatClaim.Modules.FisherFamilyN
+public import StatClaim.Modules.FisherGlobalCeiling
 public import StatClaim.Modules.FisherOneSided
 public import StatClaim.Modules.FisherPower
 public import StatClaim.Modules.FisherRegion
@@ -52,12 +53,15 @@ public import StatClaim.Spec.FormLemmas
 public import StatClaim.Spec.Method
 public import StatClaim.Methods.BinomialExactOneSided
 public import StatClaim.Methods.BinomialTwoSided
+public import StatClaim.Methods.DomainPlanning
+public import StatClaim.Methods.DomainRange
 public import StatClaim.Methods.EqualProportions
 public import StatClaim.Methods.Exact
 public import StatClaim.Methods.FarringtonManning
 public import StatClaim.Methods.Fisher
 public import StatClaim.Methods.FisherExact
 public import StatClaim.Methods.FixedRate
+public import StatClaim.Methods.GlobalDomainRange
 public import StatClaim.Methods.LikelihoodRatio
 public import StatClaim.Methods.McNemar
 public import StatClaim.Methods.McNemarAsymptotic

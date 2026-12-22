@@ -1,6 +1,6 @@
 module
 
-public import StatClaim.Methods.Plans
+public import StatClaim.Methods.GlobalDomainRange
 public import StatClaim.Modules.Fisher
 public import StatClaim.Interface.Families
 
@@ -160,6 +160,19 @@ def plan (d : Data) (range : Option SearchRange) (target : PlanningTarget)
   match target.point, selected, d with
   | .arms p, .arms sizes, .twoSided .. => spec .twoSided p sizes
   | .arms p, .arms sizes, .greater .. => spec .oneSided p sizes
+  | .riskDifference negligible meaningful maximum, .arms sizes, .greater .. =>
+    domainPlan.atInput ⟨sizes, d.alpha, negligible, meaningful, maximum,
+      target.power, target.error, d.sizes, range⟩
+  | .riskDifference negligible meaningful maximum, .globalDomainRange n k method rows, .greater .. =>
+    match range with
+    | some r => globalDomainPlan.atInput ⟨d.alpha, negligible, meaningful, maximum,
+        target.power, target.error, d.sizes, ⟨r.ratio, r.positive, r.high⟩, n, k, method, rows⟩
+    | none => Checked.unsupported
+  | .riskDifference negligible meaningful maximum, .domainRange rows, .greater .. =>
+    match range with
+    | some r => domainRangePlan.atInput ⟨d.alpha, negligible, meaningful, maximum,
+        target.power, target.error, d.sizes, r, rows⟩
+    | none => Checked.unsupported
   | _, _, _ => Checked.unsupported
 
 def method : Method where

@@ -326,6 +326,11 @@ def Test.plan (t : Test) (range : Option SearchRange) (target : PlanningTarget)
 def PlanQuery.checked (query : PlanQuery) (target : PlanningTarget)
     (selection : Option PlanSelection) : Checked Unit :=
   match query, selection with
+  | .admissible t range, some (.domainRange rows) => t.plan (some range) target (.domainRange rows)
+  | .globalAdmissible t s, some (.globalDomainRange n k method rows) =>
+    t.plan (some ⟨1, s.limit, s.ratio, s.positive, false⟩) target (.globalDomainRange n k method rows)
+  | .meets _, some (.globalDomainRange ..) | .search .., some (.globalDomainRange ..)
+  | .meets _, some (.domainRange _) | .search .., some (.domainRange _) => Checked.unsupported
   | .meets t, some chosen => t.plan none target chosen
   | .search t _ range, some chosen => t.plan (some range) target chosen
   | .stageSearch reference maxTotal criterion, some (.stages sizes (.threshold interim final)) =>

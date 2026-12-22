@@ -53,10 +53,12 @@ inductive Test where
 inductive PlanQuery where
   | meets (test : Test)
   | search (test : Test) (kind : SearchKind) (range : SearchRange)
+  | admissible (test : Test) (range : SearchRange)
+  | globalAdmissible (test : Test) (search : GlobalSearch)
   | stageSearch (reference : ProbabilityFraction) (maxTotal : ℕ) (criterion : String)
 
 def PlanQuery.test : PlanQuery → Option Test
-  | .meets t | .search t .. => some t
+  | .meets t | .search t .. | .admissible t .. | .globalAdmissible t .. => some t
   | .stageSearch .. => none
 
 

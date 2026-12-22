@@ -81,6 +81,7 @@ from statclaim.language import (
     RateResultIR,
     RatesIR,
     ReestimationIR,
+    RiskDifferenceDomainIR,
     RisksIR,
     RuleIR,
     SequentialIR,
@@ -112,6 +113,7 @@ from statclaim.language_values import (
     CalculationResult,
     CertificateReference,
     DifferenceDetails,
+    DomainRangeDetails,
     EffectIntervalDetails,
     Evidence,
     IntervalDetails,
@@ -386,6 +388,11 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
         "p_value_le_alpha": FieldSpec(bool),
         "test": FieldSpec(str),
         "test_version": FieldSpec(str),
+    },
+    RiskDifferenceDomainIR: {
+        "negligible_difference": FieldSpec(Fraction),
+        "meaningful_difference": FieldSpec(Fraction),
+        "maximum_negligible_rejection": FieldSpec(Fraction),
     },
     RatesIR: {
         "p_control": FieldSpec(Fraction),
@@ -670,7 +677,10 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
     },
     PowerTargetIR: {
         "at": FieldSpec(PlanningPointIR),
-        "minimum": FieldSpec(Fraction, description="Required power at the planning point."),
+        "minimum": FieldSpec(
+            Fraction,
+            description="Required power at the planning point or throughout the meaningful domain.",
+        ),
         "maximum_typeI": FieldSpec(Fraction, description="Requested Type I error bound."),
     },
     FeasibilityIR: {"analysis": FieldSpec(PlannableIR), "target": FieldSpec(TargetIR)},
@@ -773,10 +783,34 @@ SCHEMAS: dict[str | type, dict[str, FieldSpec]] = {
             Fraction, optional=True, description="Exact calculated power; not checked evidence."
         ),
         "power_target_met": FieldSpec(bool),
+        "domain_power_status": FieldSpec(str, optional=True),
+        "negligible_rejection_status": FieldSpec(str, optional=True),
+        "domain_power_lower_bound": FieldSpec(Fraction, optional=True),
+        "negligible_rejection_upper_bound": FieldSpec(Fraction, optional=True),
+        "negligible_target_met": FieldSpec(bool, optional=True),
         "typeI_bound": FieldSpec(Fraction, optional=True),
         "typeI_target_met": FieldSpec(bool, optional=True),
         "candidates_evaluated": FieldSpec(int, optional=True),
+        "undecided_candidates": FieldSpec(int, optional=True),
         "minimum_sample_size_claim": FieldSpec(str, optional=True),
+    },
+    DomainRangeDetails: {
+        "first_excluded": FieldSpec(int, optional=True),
+        "global_upper_bound": FieldSpec(int, optional=True),
+        "critical": FieldSpec(int, optional=True),
+        "ceiling_method": FieldSpec(str, optional=True),
+        "classification_limit": FieldSpec(int, optional=True),
+        "classifications": FieldSpec("list"),
+        "admissible_ranges": FieldSpec("list"),
+        "refuted_ranges": FieldSpec("list"),
+        "undecided_ranges": FieldSpec("list"),
+        "minimum_admissible": FieldSpec(int, optional=True),
+        "maximum_admissible": FieldSpec(int, optional=True),
+        "range_complete": FieldSpec(bool),
+        "min_per_arm": FieldSpec(int),
+        "max_per_arm": FieldSpec(int),
+        "candidates_evaluated": FieldSpec(int),
+        "undecided_candidates": FieldSpec(int),
     },
     LooksPowerDetails: {
         "n_control": FieldSpec(int, optional=True),
@@ -1053,6 +1087,8 @@ def details_kind(claim: ClaimIR, operation: str = "calculate") -> type:
     """The calculation record published for this claim's kind and the request's operation."""
     if operation == "simulate":
         return SimulationDetails
+    if isinstance(claim.subject, SizingIR) and claim.subject.classify:
+        return DomainRangeDetails
     if isinstance(claim.subject, TwoStageObservationIR):
         return StageResultDetails
     margin = claim.subject

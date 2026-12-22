@@ -96,21 +96,89 @@ theorem tail_sum_range (f : ℕ → ℕ) (start : ℕ) :
       rw [List.drop_of_length_le (by simp; omega), List.drop_of_length_le (by simp; omega)]
       simp [reached]
 
+theorem tailSums_getD (weights : List ℕ) (start : ℕ) :
+    (weights.scanr (· + ·) 0).getD start 0 = (weights.drop start).sum := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_scanr]
+  split
+  · simp only [Option.getD_some]
+    generalize weights.drop start = rest
+    induction rest with
+    | nil => rfl
+    | cons x xs ih => simp [ih]
+  · rw [List.drop_of_length_le (by omega)]
+    rfl
+
+/-- Recurrence for successive binomial weights, before the exact division. -/
+theorem binomialWeight_step_mul (n a d k : ℕ) (hk : k < n) :
+    binomialWeight n a d (k + 1) * ((k + 1) * (d - a)) =
+      binomialWeight n a d k * ((n - k) * a) := by
+  unfold binomialWeight
+  simp only [← Nat.choose_eq_fast_choose]
+  have expo : n - k = n - (k + 1) + 1 := by omega
+  rw [expo, pow_succ a k, pow_succ (d - a)]
+  rw [← expo]
+  -- Factor the choose recurrence before rearranging the integer products.
+  calc
+    n.choose (k + 1) * (a ^ k * a) * (d - a) ^ (n - (k + 1)) * ((k + 1) * (d - a)) =
+      (n.choose (k + 1) * (k + 1)) * a ^ k * (d - a) ^ (n - (k + 1)) * (d - a) * a := by ring
+    _ = n.choose k * a ^ k * ((d - a) ^ (n - (k + 1)) * (d - a)) * ((n - k) * a) := by
+      rw [Nat.choose_succ_right_eq]
+      ring
+
+def weightsLoop (n a d : ℕ) : ℕ → ℕ → ℕ → List ℕ
+  | 0, _, _ => []
+  | remaining + 1, k, weight =>
+    weight :: weightsLoop n a d remaining (k + 1)
+      (weight * ((n - k) * a) / ((k + 1) * (d - a)))
+
+theorem weightsLoop_eq (n a d : ℕ) (interior : a < d) :
+    ∀ remaining k, k + remaining ≤ n + 1 →
+      weightsLoop n a d remaining k (binomialWeight n a d k) =
+        (List.range' k remaining).map (binomialWeight n a d) := by
+  intro remaining
+  induction remaining with
+  | zero => intro k _; simp [weightsLoop]
+  | succ r ih =>
+    intro k bounded
+    rw [weightsLoop, List.range'_succ, List.map_cons]
+    by_cases empty : r = 0
+    · simp [empty, weightsLoop]
+    · have hk : k < n := by omega
+      rw [← binomialWeight_step_mul n a d k hk,
+        Nat.mul_div_cancel _ (Nat.mul_pos (by omega) (by omega))]
+      rw [ih (k + 1) (by omega)]
+
+def fastWeights (n a d : ℕ) : List ℕ :=
+  if a < d then weightsLoop n a d (n + 1) 0 ((d - a) ^ n)
+  else (List.range (n + 1)).map (binomialWeight n a d)
+
+theorem fastWeights_eq (n a d : ℕ) :
+    fastWeights n a d = (List.range (n + 1)).map (binomialWeight n a d) := by
+  unfold fastWeights
+  split
+  · next h =>
+    have zero : binomialWeight n a d 0 = (d - a) ^ n := by
+      simp [binomialWeight, ← Nat.choose_eq_fast_choose]
+    rw [← zero, weightsLoop_eq n a d h _ _ (by omega), List.range_eq_range']
+  · rfl
+
+
 /-- The same numerator as `rejectionNumerator` for this rule, sharing the
 treatment weights across control counts. -/
 def thresholdNumerator (nControl nTreatment a d b e : ℕ) (thresholds : List ℕ) : ℕ :=
-  ((List.range (nControl + 1)).map (fun x => binomialWeight nControl a d x *
-    (((List.range (nTreatment + 1)).map (binomialWeight nTreatment b e)).drop
-      (thresholds.getD x (nTreatment + 1))).sum)).sum
+  let tails := (fastWeights nTreatment b e).scanr (· + ·) 0
+  (List.zipWith (fun weight x => weight * tails.getD (thresholds.getD x (nTreatment + 1)) 0)
+    (fastWeights nControl a d) (List.range (nControl + 1))).sum
 
 theorem thresholdNumerator_eq (nControl nTreatment a d b e : ℕ) (thresholds : List ℕ) :
     thresholdNumerator nControl nTreatment a d b e thresholds =
       rejectionNumerator nControl nTreatment a d b e (rejects nTreatment thresholds) := by
   unfold thresholdNumerator rejectionNumerator
+  simp only [fastWeights_eq, List.zipWith_map_left, List.zipWith_self]
   rw [list_sum_range]
   apply Finset.sum_congr rfl
   intro x _
-  rw [tail_sum_range, Finset.mul_sum]
+  rw [tailSums_getD, tail_sum_range, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro y _
   simp [rejects]
@@ -197,6 +265,62 @@ theorem typeI_of_cells (sizes : FixedSampleDesign) (thresholds : List ℕ)
     _ parameter.1 parameter.2 _ corner_control corner_treatment) ?_
   rw [rejection_probability]
   exact ratio_le_of_check _ _ _ _ (rejectionDenominator_pos _ _ _ _ grid_pos grid_pos)
+    boundDen_pos bound
+
+/-- Lower corner of a cell on the boundary of a positive risk difference. -/
+def powerCellCheck (nControl nTreatment : ℕ) (thresholds : List ℕ) (grid shift
+    boundNum boundDen low high : ℕ) : Bool :=
+  decide (low ≤ high) && decide (high + shift ≤ grid) &&
+    decide (boundNum * rejectionDenominator nControl nTreatment grid grid ≤
+      thresholdNumerator nControl nTreatment high grid (low + shift) grid thresholds * boundDen)
+
+/-- Uniform power for every admissible pair of rates with a difference at least
+`shift / grid`. The lower corner gives a conservative probability on each cell. -/
+theorem power_of_cells (sizes : FixedSampleDesign) (thresholds : List ℕ)
+    (increasing : Increasing sizes.nControl sizes.nTreatment thresholds)
+    (grid : ℕ) (grid_pos : 0 < grid) (shift : ℕ) (shift_le : shift ≤ grid)
+    (boundNum boundDen : ℕ) (boundDen_pos : 0 < boundDen)
+    (cells : List ℕ) (nonempty : cells ≠ [])
+    (ok : cellsOk (powerCellCheck sizes.nControl sizes.nTreatment thresholds grid shift
+      boundNum boundDen) 0 cells = true)
+    (complete : lastOf 0 cells = grid - shift) :
+    ∀ parameter : Parameters, (shift : ℝ) / grid ≤ (parameter.2 : ℝ) - (parameter.1 : ℝ) →
+      (boundNum : ℝ) / boundDen ≤
+        (productBinomial sizes.nControl sizes.nTreatment parameter.1 parameter.2).real
+          (region sizes.nTreatment thresholds) := by
+  intro parameter alternative
+  have gridR : (0 : ℝ) < grid := by exact_mod_cast grid_pos
+  have scaled : (shift : ℝ) ≤ (parameter.2 : ℝ) * grid - (parameter.1 : ℝ) * grid := by
+    have h := (div_le_iff₀ gridR).mp alternative
+    linarith
+  have left : (0 : ℝ) ≤ (parameter.1 : ℝ) * grid :=
+    mul_nonneg parameter.1.property.1 gridR.le
+  have right : (parameter.1 : ℝ) * grid ≤ (lastOf 0 cells : ℝ) := by
+    rw [complete, Nat.cast_sub shift_le]
+    nlinarith [parameter.2.property.2]
+  obtain ⟨a, b, checked, lower, upper⟩ :=
+    cell_exists _ ((parameter.1 : ℝ) * grid) cells 0 nonempty ok (by simpa using left) right
+  simp only [powerCellCheck, Bool.and_eq_true, decide_eq_true_eq] at checked
+  obtain ⟨⟨a_le_b, b_shift_le⟩, bound⟩ := checked
+  rw [thresholdNumerator_eq] at bound
+  have b_le_grid : b ≤ grid := by omega
+  have a_shift_le : a + shift ≤ grid := by omega
+  have corner_control : parameter.1 ≤ ratPoint b grid b_le_grid grid_pos := by
+    apply Subtype.coe_le_coe.mp
+    change (parameter.1 : ℝ) ≤ (b : ℝ) / grid
+    exact (le_div_iff₀ gridR).2 upper
+  have corner_treatment : ratPoint (a + shift) grid a_shift_le grid_pos ≤ parameter.2 := by
+    apply Subtype.coe_le_coe.mp
+    change ((a + shift : ℕ) : ℝ) / grid ≤ parameter.2.val
+    rw [div_le_iff₀ gridR, Nat.cast_add]
+    linarith
+  refine le_trans ?_ (productBinomial_real_le_corner sizes.nControl sizes.nTreatment _
+    (fun x y h member => region_lower _ _ _ increasing x y h member)
+    (fun x y _ member => region_upper _ _ x y member)
+    parameter.1 (ratPoint b grid b_le_grid grid_pos) (ratPoint (a + shift) grid a_shift_le grid_pos)
+      parameter.2 corner_control corner_treatment)
+  rw [rejection_probability]
+  exact le_ratio_of_check _ _ _ _ (rejectionDenominator_pos _ _ _ _ grid_pos grid_pos)
     boundDen_pos bound
 
 /-- Power at one declared pair of rates, from one natural-number check. -/

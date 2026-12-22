@@ -517,6 +517,17 @@ class _Printer:
     # Planning -----------------------------------------------------------------------------
 
     POINTS: dict[str, tuple[str, list[tuple[str, str, Writer]]]] = {
+        "negligible_difference": (
+            "risk_difference_domain",
+            [
+                (key, key, _number)
+                for key in (
+                    "negligible_difference",
+                    "meaningful_difference",
+                    "maximum_negligible_rejection",
+                )
+            ],
+        ),
         "p_control": (
             "binomial_rates",
             [
@@ -810,7 +821,23 @@ class _Printer:
             fields = [("analysis", "analysis", part), ("target", "target", self.nested)]
             return _call("meets", self.arguments(subject, fields))
         if kind == "sample_size":
-            sizing = {"sufficient": "sample_size", "smallest_in_range": "smallest_sample_size"}
+            if subject["claim"] == "global_admissible_range":
+                candidates = subject["candidates"]
+                ratio = candidates["allocation"]
+                return _call(
+                    "global_admissible_sample_sizes",
+                    [
+                        ("analysis", part(candidates["analysis"])),
+                        ("target", self.nested(subject["target"])),
+                        ("treatment_per_control", "1" if ratio == "equal_arms" else ratio[2:]),
+                        ("classification_limit", str(candidates["classification_limit"])),
+                    ],
+                )
+            sizing = {
+                "sufficient": "sample_size",
+                "smallest_in_range": "smallest_sample_size",
+                "admissible_range": "admissible_sample_sizes",
+            }
             fields = [
                 ("candidates", "candidates", part),
                 ("target", "target", self.nested),

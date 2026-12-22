@@ -237,6 +237,7 @@ def Randomised.groups (r : Randomised) : List (ℕ × ℕ) :=
 
 inductive PlanningPoint where
   | arms (point : BinomialPoint)
+  | riskDifference (negligible meaningful maximumNegligible : ProbabilityFraction)
   | response (rate : ProbabilityFraction)
   | association (firstKey secondKey : String) (point : BinomialPoint)
       (exposed : Option ProbabilityFraction)
@@ -260,8 +261,54 @@ inductive SearchKind where
   | arms | groups | total | pairs | events | oneSample
 
 
+/-- A candidate's reported classification. A refutation identifies a specific
+parameter pair and the probability bound it violates. -/
+inductive DomainVerdict where
+  | admissible
+  | negligible (point : BinomialPoint)
+  | meaningful (point : BinomialPoint)
+  | undecided
+
+structure DomainRow where
+  sizes : FixedSampleDesign
+  verdict : DomainVerdict
+
+def DomainVerdict.isAdmissible : DomainVerdict → Bool
+  | .admissible => true
+  | _ => false
+
+def DomainVerdict.isRefuted : DomainVerdict → Bool
+  | .negligible _ | .meaningful _ => true
+  | _ => false
+
+/-- The first possible admissible size in an ordered list is known only when
+all earlier sizes are refuted and this size is admissible. -/
+def DomainRow.firstAdmissible : List DomainRow → Option ℕ
+  | [] => none
+  | row :: rows =>
+    if row.verdict.isAdmissible then some row.sizes.nControl
+    else if row.verdict.isRefuted then firstAdmissible rows else none
+
+/-- The analytical check avoids enormous exact binomial integers when the
+first excluded size exceeds the enumeration budget. -/
+inductive CeilingMethod where
+  | exactTail
+  | analytic
+
+structure GlobalSearch where
+  ratio : ℕ
+  positive : 0 < ratio
+  limit : ℕ
+
+/-- A global maximum is only reported when every potentially admissible size
+has been included in the finite prefix and all higher rows are refuted. -/
+def DomainRow.globalMaximum (rows : List DomainRow) (firstExcluded : ℕ) : Option ℕ :=
+  if rows.length = firstExcluded - 1 then firstAdmissible rows.reverse else none
+
 inductive PlanSelection where
   | arms (sizes : FixedSampleDesign)
+  | domainRange (rows : List DomainRow)
+  | globalDomainRange (firstExcluded critical : ℕ) (ceilingMethod : CeilingMethod) (rows : List DomainRow)
   | oneSample (n critical : ℕ)
   | stages (sizes : Stages) (rule : StageRule)
   | count (n : ℕ)
