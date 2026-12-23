@@ -24,3 +24,16 @@ preferred-citation:
     - type: doi
       value: "10.48550/arXiv.2611.30021"
   url: "https://arxiv.org/abs/2611.30021"
+references:
+  - type: article
+    title: "Identifying Feasible Sample Sizes from Incomplete Design Information"
+    authors:
+      - family-names: Nakamura
+        given-names: Satoshi
+    year: 2026
+    month: 9
+    journal: Stats
+    volume: 9
+    issue: 5
+    doi: "10.3390/stats9050105"
+    scope: "Prior work on feasible sample-size sets under negligible- and meaningful-effect error constraints."

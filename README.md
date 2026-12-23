@@ -193,7 +193,8 @@ risk differences and bound rejection over negligible effects. The
 [global admissible size search](docs/planning.md#global-admissible-sizes)
 certifies an upper bound across all positive allocations at a fixed ratio and
 establishes the global minimum and maximum when the necessary classifications
-are settled.
+are settled. The feasible-set formulation has prior work in
+[Nakamura (2026)](https://doi.org/10.3390/stats9050105).
 
 ## Supported methods
 

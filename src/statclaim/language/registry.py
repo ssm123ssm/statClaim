@@ -967,7 +967,8 @@ MODULES = {
                     documentation="Require a rejection ceiling for all rate pairs whose treatment "
                     "minus control difference is at most negligible_difference, and a power floor "
                     "for all pairs whose difference is at least meaningful_difference. "
-                    "Supported by the fixed one-sided Fisher test.",
+                    "Supported by the fixed one-sided Fisher test. Related feasible-set "
+                    "framework: Nakamura (2026), doi:10.3390/stats9050105.",
                     lean=in_lean("planning", "Methods/DomainPlanning"),
                 ),
                 _constructor(

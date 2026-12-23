@@ -3,7 +3,9 @@ module
 public import StatClaim.Methods.DomainRange
 public import StatClaim.Modules.FisherGlobalCeiling
 
-/-! A checked finite prefix and a theorem excluding all larger sizes. -/
+/-! A checked finite prefix and a theorem excluding all larger sizes.
+For upper feasible boundaries of prespecified rules, see Nakamura (2026),
+doi:10.3390/stats9050105. The global Fisher specialization is proved here. -/
 
 @[expose] public section
 set_option autoImplicit false

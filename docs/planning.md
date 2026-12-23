@@ -77,6 +77,20 @@ treated participants. See `examples/unequal_allocation.stat`.
 
 ## Plan over continuous risk-difference domains
 
+Nakamura (2026) formulates feasible sample sizes using worst-case false-negative
+and false-positive probabilities over meaningful and negligible effects. The
+corresponding StatClaim targets are `minimum = 1 - beta` and
+`maximum_negligible_rejection = gamma`, alongside conventional Type I error
+control. StatClaim independently implements these criteria for fixed independent
+binomial arms, with Lean proofs for Fisher's rejection region, continuous-domain
+bounds and global size exclusion.
+[Nakamura, S. (2026). Identifying Feasible Sample Sizes from Incomplete Design Information. *Stats*, 9(5), 105](https://doi.org/10.3390/stats9050105).
+
+The paper's reference implementation and the R package
+[`feasiblesize`](https://cran.r-project.org/package=feasiblesize) also explore
+feasibility for normal and paired binary designs with incomplete planning
+information.
+
 The one-sided Fisher test supports `risk_difference_domain` as a power target.
 For example, require at most 10% rejection probability when the treatment
 response rate exceeds the control rate by at most five percentage points,
@@ -153,6 +167,9 @@ allocation 1:r, Fisher's one-sided p-value after k treatment responses is at mos
 (r/(r+1))^k. Once this is at or below alpha, a binomial tail at the negligible
 difference gives a lower bound on rejection for every larger allocation. Lean
 checks the exact tail or a rational analytical bound in the large-size case.
+The resulting ceiling applies to the prespecified Fisher rejection rule. A
+minimum-effect test can have a different feasible set, as illustrated by
+[Nakamura (2026), Section 6.1](https://doi.org/10.3390/stats9050105).
 
 Set `treatment_per_control` for an integer allocation ratio and
 `classification_limit` to limit the number of control sizes evaluated (zero

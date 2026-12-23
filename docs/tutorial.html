@@ -3753,8 +3753,9 @@ over all common null rates for the same rule.</p>
 <section class="lesson" id="admissible-ranges">
   <p class="eyebrow">Lesson 55</p>
   <h2>Clinically constrained sample sizes</h2>
-  <p>Specify a negligible and a meaningful risk difference, then classify each size against the Type I error, negligible-rejection and meaningful-power bounds.</p>
+  <p>Specify a negligible and a meaningful risk difference, then classify each size against the Type I error, negligible-rejection and meaningful-power bounds. The feasible-set formulation has prior work in <a href="https://doi.org/10.3390/stats9050105">Nakamura (2026)</a>.</p>
 <figure class="code"><figcaption>examples/tutorial/55_admissible_ranges.stat</figcaption><div class="scroll"><pre><code><span class="c"># Illustrative thresholds chosen to show the gaps of a discrete test.</span>
+<span class="c"># Related feasible-set framework: Nakamura (2026), doi:10.3390/stats9050105.</span>
 <span class="k">use</span> models.two_arm_binomial
 <span class="k">use</span> sampling
 <span class="k">use</span> tests.fisher
@@ -3781,6 +3782,7 @@ over all common null rates for the same rule.</p>
   <h2>Derive a global admissible size ceiling</h2>
   <p>Use the same targets to certify a ceiling across all positive arm sizes at a fixed allocation ratio. The negligible difference must be positive and its rejection ceiling below one.</p>
 <figure class="code"><figcaption>examples/tutorial/56_global_admissible_sizes.stat</figcaption><div class="scroll"><pre><code><span class="c"># Illustrative thresholds chosen to show the gaps of a discrete test.</span>
+<span class="c"># Related feasible-set framework: Nakamura (2026), doi:10.3390/stats9050105.</span>
 <span class="k">use</span> models.two_arm_binomial
 <span class="k">use</span> sampling
 <span class="k">use</span> tests.fisher

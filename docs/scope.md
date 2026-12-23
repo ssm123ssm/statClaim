@@ -144,7 +144,11 @@ What is supported:
   [power for cited tests](planning.md#power-for-cited-tests).
 
 Error bounds for single-arm designs cover every rate at or below the null rate.
-Power is always at one declared planning point. The posterior rule's closed
+Power may be evaluated at a declared planning point or over continuous risk-difference
+domains for the fixed one-sided Fisher test. The latter also supports
+[admissible-size sets and global ceilings](planning.md#global-admissible-sizes),
+with prior work in [Nakamura (2026)](https://doi.org/10.3390/stats9050105).
+The posterior rule's closed
 form is a definition; its identity with the Beta integral is not proved in Lean.
 
 The Fisher analyses reject nulls they do not support, with guidance; an

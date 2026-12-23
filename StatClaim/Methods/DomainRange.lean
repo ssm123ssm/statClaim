@@ -4,7 +4,11 @@ public import StatClaim.Methods.DomainPlanning
 
 /-! Classifications of all sizes in a finite risk-difference design space.
 An undecided row imposes no assertion about feasibility. Refuted rows carry
-strict probability inequalities at declared parameter pairs. -/
+strict probability inequalities at declared parameter pairs.
+
+Related feasible-set formulation: Nakamura (2026), *Identifying Feasible Sample
+Sizes from Incomplete Design Information*, doi:10.3390/stats9050105.
+This module checks the fixed one-sided Fisher specialization. -/
 
 @[expose] public section
 set_option autoImplicit false

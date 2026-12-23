@@ -1,4 +1,5 @@
 # Illustrative constraints over all pairs of independent binomial response rates.
+# Related feasible-set framework: Nakamura (2026), doi:10.3390/stats9050105.
 use models.two_arm_binomial
 use sampling
 use tests.fisher

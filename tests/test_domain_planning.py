@@ -62,6 +62,7 @@ def test_fixed_and_search_calculations(tmp_path):
     )
     details = report["requests"][0]["report"]
     assert details["decision"] == "target_met"
+    assert any("10.3390/stats9050105" in reference for reference in details["references"])
     assert details["calculation"]["domain_power_lower_bound"]["fraction"] == "4/5"
     assert details["calculation"]["negligible_rejection_upper_bound"]["fraction"] == "1/10"
     search = report["values"]["recommendation"]
@@ -86,6 +87,8 @@ def test_domain_claims_replay(tmp_path):
     assert report["status"] == "verified", report["diagnostics"]
     for name in ("checked", "sizing"):
         evidence = report["values"][name]["evidence"]
+        assert evidence["grade"] == "proved"
+        assert any("10.3390/stats9050105" in reference for reference in evidence["references"])
         assert "throughout the meaningful domain" in " ".join(evidence["established_properties"])
         assert "throughout the negligible domain" in " ".join(evidence["established_properties"])
     bundle = Path(report["values"]["sizing"]["evidence"]["certificate"]["directory"])

@@ -20,7 +20,7 @@ parser and elaborator are trusted; see [certificates](certificates.md).
 out of date: a change to a trusted file changes its line count here, so it shows in
 review. Run `uv run python scripts/check_trusted_lean.py` after a reviewed change.
 
-Trusted in full: 2548 lines. Definitions trusted, with proofs Lean checks: 11905 lines. Proofs only: 1993 lines.
+Trusted in full: 2548 lines. Definitions trusted, with proofs Lean checks: 11911 lines. Proofs only: 1993 lines.
 
 | File | What is trusted | Lines |
 | --- | --- | ---: |
@@ -43,14 +43,14 @@ Trusted in full: 2548 lines. Definitions trusted, with proofs Lean checks: 11905
 | `StatClaim/Methods/BinomialExactOneSided.lean` | Definitions trusted; Lean checks the proofs | 67 |
 | `StatClaim/Methods/BinomialTwoSided.lean` | Definitions trusted; Lean checks the proofs | 125 |
 | `StatClaim/Methods/DomainPlanning.lean` | Definitions trusted; Lean checks the proofs | 159 |
-| `StatClaim/Methods/DomainRange.lean` | Definitions trusted; Lean checks the proofs | 230 |
+| `StatClaim/Methods/DomainRange.lean` | Definitions trusted; Lean checks the proofs | 234 |
 | `StatClaim/Methods/EqualProportions.lean` | Definitions trusted; Lean checks the proofs | 122 |
 | `StatClaim/Methods/Exact.lean` | Definitions trusted; Lean checks the proofs | 662 |
 | `StatClaim/Methods/FarringtonManning.lean` | Definitions trusted; Lean checks the proofs | 82 |
 | `StatClaim/Methods/Fisher.lean` | Definitions trusted; Lean checks the proofs | 251 |
 | `StatClaim/Methods/FisherExact.lean` | Definitions trusted; Lean checks the proofs | 149 |
 | `StatClaim/Methods/FixedRate.lean` | Definitions trusted; Lean checks the proofs | 82 |
-| `StatClaim/Methods/GlobalDomainRange.lean` | Definitions trusted; Lean checks the proofs | 202 |
+| `StatClaim/Methods/GlobalDomainRange.lean` | Definitions trusted; Lean checks the proofs | 204 |
 | `StatClaim/Methods/LikelihoodRatio.lean` | Definitions trusted; Lean checks the proofs | 77 |
 | `StatClaim/Methods/McNemar.lean` | Definitions trusted; Lean checks the proofs | 76 |
 | `StatClaim/Methods/McNemarAsymptotic.lean` | Definitions trusted; Lean checks the proofs | 72 |

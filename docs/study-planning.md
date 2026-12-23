@@ -5,7 +5,8 @@ expected performance and retain the justification with the design. Bayesian and
 adaptive designs are core targets, reflecting StatClaim's original motivation.
 
 Implemented so far: exact Fisher power, target checks, a bounded sample-size
-search, and a two-stage binomial policy with count or Beta-posterior rules.
+search, uniform risk-difference constraints with global admissible-size bounds,
+and a two-stage binomial policy with count or Beta-posterior rules.
 See [planning a study](planning.md). The rest of this page is proposed.
 
 ## One planning workflow
@@ -83,6 +84,7 @@ or expose a specific unsupported requirement instead of a generic recommendation
 
 ## Background
 
+- [Nakamura (2026), Identifying Feasible Sample Sizes from Incomplete Design Information](https://doi.org/10.3390/stats9050105), prior work on feasible sample-size sets under clinical error constraints.
 - [Bayesian assurance and sample-size planning](https://pmc.ncbi.nlm.nih.gov/articles/PMC9325402/)
 - [Bayesian trial design and operating characteristics](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/guidance-use-bayesian-statistics-medical-device-clinical-trials)
 - [Adaptive design evaluation](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/adaptive-design-clinical-trials-drugs-and-biologics-guidance-industry)

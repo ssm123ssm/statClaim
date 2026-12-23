@@ -157,6 +157,12 @@ distinguishable in every report. See the [planning roadmap](docs/study-planning.
 
 ## Research direction: clinically meaningful design guarantees
 
+The feasible-set approach has published prior work in
+[Nakamura (2026)](https://doi.org/10.3390/stats9050105), with computational
+examples in [`feasiblesize`](https://cran.r-project.org/package=feasiblesize).
+StatClaim implements its own Lean-checked specialization for fixed one-sided
+Fisher designs, including uniform domain bounds and global size exclusion.
+
 Explore a model-agnostic framework for making clinical relevance a property of
 the statistical design, not merely an interpretation after a significant result.
 Keep the scientific thresholds, direction of benefit, decision event, parameter
@@ -203,8 +209,9 @@ Research questions and milestones:
    distinct from a conventional rejection, and compare the information lost by
    imposing a sample-size cap with the margin-testing alternative.
 
-This is an exploratory research direction, not an implemented feature or a
-claim of methodological novelty. See also the [planning roadmap](docs/study-planning.md).
+The fixed one-sided Fisher specialization is implemented. Further models,
+margin tests and adaptive extensions remain research directions. See also the
+[planning roadmap](docs/study-planning.md).
 
 ## Future integrations
 

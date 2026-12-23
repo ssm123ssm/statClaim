@@ -2,6 +2,8 @@
 
 Monotonicity of the rejection region allows one exact corner evaluation to
 bound a whole cell. A finite subdivision can be inconclusive near a target.
+
+Related feasible-set formulation: Nakamura (2026), doi:10.3390/stats9050105.
 """
 
 from dataclasses import dataclass
@@ -282,7 +284,7 @@ def describe(subject) -> dict:
                 f"Some size with {space.ratio} treatments per control and "
                 f"{space.min_per_arm} to {space.max_per_arm} controls gives {goal}"
             )
-    return planning_report(
+    report = planning_report(
         "risk_difference_domain",
         text,
         [
@@ -290,6 +292,12 @@ def describe(subject) -> dict:
             "The declared risk differences specify continuous planning domains.",
         ],
     )
+    report["references"] = [
+        "Related framework: Nakamura, S. (2026). Identifying Feasible Sample Sizes "
+        "from Incomplete Design Information. Stats, 9(5), 105. "
+        "https://doi.org/10.3390/stats9050105."
+    ]
+    return report
 
 
 def run(report: dict, subject, *, verify: bool) -> dict:
