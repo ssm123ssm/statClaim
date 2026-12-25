@@ -82,6 +82,7 @@ EXPECTED: dict[str, tuple[str, str]] = {
     "examples/hypothesis_mismatch.stat": ("contract", ""),
     "examples/overallocated.stat": ("unproved", ""),
     "examples/paper/fisher_adaptive.stat": ("refuted", ""),
+    "examples/tutorial/03_inequality_null.stat": ("contract", ""),
     "examples/tutorial/03_optional_stopping.stat": ("refuted", ""),
     "examples/tutorial/03_wrong_null.stat": ("contract", ""),
     "examples/tutorial/06_changed_levels.stat": ("unproved", ""),

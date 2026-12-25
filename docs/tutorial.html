@@ -222,11 +222,31 @@ the exact inputs, the Lean proof and a log. Anyone can replay it with
 <section class="lesson" id="refusals">
   <p class="eyebrow">Lesson 3</p>
   <h2>When StatClaim says no</h2>
-  <div class="goal"><span class="tag">In this lesson</span><p>We make two common mistakes on purpose and read the explanations. Knowing the two kinds of refusal is most of what you need to work with the tool.</p></div>
+  <div class="goal"><span class="tag">In this lesson</span><p>We compare three nulls for one study, then see what a design that cannot support the claim looks like. Reading the two kinds of refusal is most of what you need to work with the tool.</p></div>
 
-<h3>Mistake 1: a question the test does not answer</h3>
-<p>Suppose the real question is whether the treatment improves the success rate by more
-than ten percentage points. We declare that null and keep the Fisher test.</p>
+<h3>Same study, three nulls</h3>
+<p>The null states the restriction under which a test's error rate is checked; declaring
+one does not say it is true. Here is the same two-arm study three times, changing only
+the null.</p>
+<p><strong>Equality.</strong> Both arms have the same success rate. This is the null the
+two-sided Fisher analysis supports.</p>
+<figure class="code"><figcaption>examples/tutorial/03_equal_null.stat</figcaption><div class="scroll"><pre><code><span class="c"># Lesson 3: the same study with an equality null.</span>
+<span class="k">use</span> models.two_arm_binomial
+<span class="k">use</span> sampling
+<span class="k">use</span> tests.fisher
+
+<span class="k">let</span> study = <span class="f">two_arm_binomial</span>(n_control=50, n_treatment=50)
+<span class="k">let</span> design = <span class="f">fixed</span>(model=study)
+<span class="k">let</span> null = <span class="f">equal_proportions</span>(model=study)
+<span class="k">let</span> analysis = <span class="f">fisher</span>(design=design, null=null, alpha=1/20)</code></pre></div></figure>
+<div class="scroll output"><pre><code>Program status: elaborated
+Structural checks passed; no Lean proof or certificate was produced.</code></pre></div>
+<p><span class="pill calc">elaborated</span> means the declarations fit together; no proof
+has run. Add <code>verify(typeI(analysis))</code>, as in lesson 1, to ask Lean for the
+error bound.</p>
+<p><strong>A nonzero difference.</strong> The null says the treatment's success rate is
+exactly ten percentage points higher than the control's. The two-sided Fisher analysis
+has no contract for that null.</p>
 <figure class="code"><figcaption>examples/tutorial/03_wrong_null.stat</figcaption><div class="scroll"><pre><code><span class="c"># Lesson 3a: a null the Fisher analysis does not support.</span>
 <span class="k">use</span> models.two_arm_binomial
 <span class="k">use</span> sampling
@@ -239,13 +259,39 @@ than ten percentage points. We declare that null and keep the Fisher test.</p>
 <div class="scroll output"><pre><code>03_wrong_null.stat:9:43: <span class="bad">error [hypothesis_mismatch]</span>: fisher: hypothesis contract mismatch.
 Declared null: p_treatment - p_control = 1/10.
 Supported null: p_treatment = p_control (equal arm success probabilities).
-... replacing the null changes the statistical question.
+The current Fisher analysis and its checked guarantee support equality only.
+Keep your declared null if it expresses the intended question and choose or implement an analysis whose contract supports it.
+Use equal_proportions(model=...) only if equality is the intended null; replacing the null changes the statistical question.
+This is a limitation of the supported analysis/proof contract, not a proof that your null is false.
 Program status: invalid</code></pre></div>
-<p><span class="pill bad">invalid</span> means the file itself is wrong and nothing can be verified.
-Fisher's test, as supported here, answers one question: are the two rates equal? The
-message does not tell you to switch to that null. Doing so would make the error go away
-by changing your question. Lesson 8 introduces a test that does support a margin.</p>
-<h3>Mistake 2: stopping when the result looks good</h3>
+<p><strong>An inequality.</strong> The null says the treatment's success rate is at most
+the control's, or below it by a fixed margin. Even at <code>value=0</code> this is not
+an equality null: it includes pairs of rates where the treatment is worse.</p>
+<figure class="code"><figcaption>examples/tutorial/03_inequality_null.stat</figcaption><div class="scroll"><pre><code><span class="c"># Lesson 3: the same study with an inequality null.</span>
+<span class="k">use</span> models.two_arm_binomial
+<span class="k">use</span> sampling
+<span class="k">use</span> tests.fisher
+
+<span class="k">let</span> study = <span class="f">two_arm_binomial</span>(n_control=50, n_treatment=50)
+<span class="k">let</span> design = <span class="f">fixed</span>(model=study)
+<span class="k">let</span> null = <span class="f">proportion_difference_at_most</span>(model=study, value=0)
+<span class="k">let</span> analysis = <span class="f">fisher</span>(design=design, null=null, alpha=1/20)</code></pre></div></figure>
+<div class="scroll output"><pre><code>03_inequality_null.stat:9:43: <span class="bad">error [hypothesis_mismatch]</span>: fisher: hypothesis contract mismatch.
+Declared null: p_treatment - p_control &lt;= 0.
+Supported null: p_treatment = p_control (equal arm success probabilities).
+The current Fisher analysis and its checked guarantee support equality only.
+Keep your declared null if it expresses the intended question and choose or implement an analysis whose contract supports it.
+Use equal_proportions(model=...) only if equality is the intended null; replacing the null changes the statistical question.
+This is a limitation of the supported analysis/proof contract, not a proof that your null is false.
+Program status: invalid</code></pre></div>
+<p><span class="pill bad">invalid</span> means the declarations do not fit together. It is
+a limitation of the supported analysis and proof contract, not a finding that the null is
+false, and not a reason to replace the null with equality: changing the null changes the
+question. Keep your declared null and choose or implement an analysis whose contract
+supports it. Lesson 8 introduces tests for a margin; the <a href="catalogue.md">catalogue</a>
+lists every null form and the analyses whose contracts accept it, and
+<a href="scope.md">scope</a> records what is supported.</p>
+<h3>Stopping when the result looks good</h3>
 <p>Now the null is fine, but the design is <code>adaptive</code>: the sample size depends
 on the data, for example by checking results as they come in.</p>
 <figure class="code"><figcaption>examples/tutorial/03_optional_stopping.stat</figcaption><div class="scroll"><pre><code><span class="c"># Lesson 3b: a design whose stopping depends on the data.</span>
@@ -278,8 +324,8 @@ justification is missing. Lesson 10 shows how to plan an early stop properly.</p
 </table></div>
 
   <div class="wrap-up">
-    <div><h4>What you learned</h4><ul><li>Each analysis supports specific nulls and designs, and says which.</li><li><em>Invalid</em> is a mistake in the file; <em>unresolved</em> is a missing justification.</li><li>Neither says anything about whether your hypothesis is true.</li></ul></div>
-    <div class="task"><h4>Try it</h4><p>In the second file, change <code>adaptive</code> back to <code>fixed</code> and confirm the claim verifies.</p></div>
+    <div><h4>What you learned</h4><ul><li>A null states the question; changing it changes the question.</li><li>Each analysis supports specific nulls and designs, and says which.</li><li><em>Invalid</em> means declarations do not fit together; <em>unresolved</em> means a justification is missing. Neither says whether your hypothesis is true.</li></ul></div>
+    <div class="task"><h4>Try it</h4><p>In <code>03_optional_stopping.stat</code>, change <code>adaptive</code> back to <code>fixed</code> and confirm the claim verifies.</p></div>
   </div>
 </section>
 <section class="lesson" id="data">
