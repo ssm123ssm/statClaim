@@ -6,6 +6,7 @@ files in `examples/tutorial/`.
 Start with the [quickstart](quickstart.md), [language reference](catalogue.md),
 [architecture](architecture.md) and [scope](scope.md).
 
+- [Research index](research.md): current mathematical results and executable examples
 - [Language](stat-language.md) and [hypothesis contracts](hypothesis-contracts.md)
 - [Contract derivations](contracts.md): why a contract passed, reports, change impact
 - [Public fields and Claims view](fields-and-claims.md), [editor guide](editor.md)
