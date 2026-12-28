@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LESSONS = sorted((ROOT / "examples/tutorial").glob("*.stat"))
 EXPECTED = {
     "03_wrong_null": "invalid",
+    "03_inequality_null": "invalid",
     "03_optional_stopping": "unresolved_obligation",
     "06_changed_levels": "unresolved_obligation",
 }
