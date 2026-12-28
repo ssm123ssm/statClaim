@@ -38,7 +38,9 @@ See [development](docs/development.md) for details.
 1. Branch from `main`; keep changes focused.
 2. Add meaningful tests, including rejected or unsupported inputs for new methods.
    A new test meets the [checklist](docs/cited-methods.md#when-a-new-test-is-complete).
-3. Update the catalogue, examples and relevant short docs. After changing a lesson,
+3. Update the catalog, examples and relevant short docs. For new mathematical
+   results or substantial capabilities, update the [research index](docs/research.md).
+   After changing a lesson,
    run `python scripts/tutorial.py sync`; `make tutorial-check` reruns the lessons
    and checks the outputs the page shows.
 4. Open a PR explaining the problem, behavior and checks run.

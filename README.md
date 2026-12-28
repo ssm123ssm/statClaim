@@ -12,6 +12,11 @@ of research protocols and statistical analysis plans. A protocol is represented
 as a single program, with typed declarations for its statistical model, sampling
 plan, hypotheses and analyses, and proof obligations for its statistical claims.
 
+The [research index](docs/research.md) records the current mathematical results,
+implemented methods and runnable examples, including developments since the November
+2026 preprint. A [plain-text index](llms.txt) provides direct links to the same
+technical material for automated literature and software discovery.
+
 Studio and VS Code include [live specification goals](docs/goals.md): an implicit
 whole-design validity goal, plus each verification, calculation and simulation.
 The main view follows the selected declaration; other requests remain in an overview.

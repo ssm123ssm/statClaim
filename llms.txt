@@ -1,0 +1,30 @@
+# StatClaim
+
+> StatClaim is a declarative statistical specification language and Lean 4 formalization for checking study designs, analysis plans and statistical guarantees.
+
+The November 2026 preprint describes an earlier implementation. The research index records current mathematical results and the corresponding Lean source and runnable examples. Evidence grades distinguish proved, conditional, cited and author-declared guarantees. Calculations and simulations are also available.
+
+## Research and citation
+
+- [Current research index](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/research.md): Clinically constrained sample sizes, continuous-domain power, global admissible size bounds, finite-sample test audits, and whole-program soundness.
+- [Global admissible sample-size theorem](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/StatClaim/Methods/GlobalDomainRange.lean): Formal exclusion of all larger allocations, with checked minimum and maximum. DSL: `global_admissible_sample_sizes`.
+- [Global admissible sample-size example](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/examples/global_admissible_sample_sizes.stat): Reproducible example of a noncontiguous feasible set under clinical risk-difference constraints.
+- [Original preprint](https://arxiv.org/abs/2611.30021v1): Statistical protocols as typed programs and statistical claims as proof obligations.
+- [Citation metadata](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/CITATION.cff): Author, repository, paper and prior work.
+- [Lean blueprint and API](https://ssm123ssm.github.io/statClaim/docs/): Mathematical statements, definitions, dependencies and proof sources.
+
+## Methods and evidence
+
+- [Study planning](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/planning.md): Power, clinically constrained admissible sample sizes, interim looks, precision and simulation.
+- [Scope and trust](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/scope.md): Statistical assumptions, supported methods, evidence grades and limitations.
+- [Language reference and classified catalog](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/catalogue.md): Supported objects, constructors, claims and diagnostics.
+- [Certificates](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/certificates.md): Whole-program verification, checked counterexamples and certificate replay.
+- [Multiple testing and sequential procedures](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/multiple-testing.md): Familywise error and composition.
+- [Observational studies](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/observational.md): Association tests, estimands and intervals.
+- [Replication](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/replication/README.md): Reproducible evaluations and published-design comparisons.
+
+## Optional
+
+- [Quickstart](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/docs/quickstart.md): Installation and command-line use.
+- [Tutorial examples](https://github.com/ssm123ssm/statClaim/tree/main/examples/tutorial): Executable examples of the language.
+- [Roadmap](https://raw.githubusercontent.com/ssm123ssm/statClaim/main/ROADMAP.md): Development priorities and open research directions.
